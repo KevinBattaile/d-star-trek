@@ -239,21 +239,21 @@ public:
   friend class Cprofit2DPerSlice;
   friend class Cprofit2DSliceModel;
 
-  static int    ms_nNumObjects;
-  static int   *ms_pnMask;
-  static float *ms_pfMask;
-  static float *ms_pfPrint;
-  static int    ms_nAllocSmooth;
-  static int   *ms_apnScratchInt[2];
-  static int    ms_nAllocScratchInt;
+  static thread_local int    ms_nNumObjects;
+  static thread_local int   *ms_pnMask;
+  static thread_local float *ms_pfMask;
+  static thread_local float *ms_pfPrint;
+  static thread_local int    ms_nAllocSmooth;
+  static thread_local int   *ms_apnScratchInt[2];
+  static thread_local int    ms_nAllocScratchInt;
          float *m_apfScratchFloat[m_nScratchFloatSize];
   
 
-  static int    *ms_pnFreeSize;
-  static float **ms_ppfFreeFloat;
-  static int     ms_nFreeCount;
-  static int     ms_nSoftCount;
-  static int     ms_nHardCount;
+  static thread_local int    *ms_pnFreeSize;
+  static thread_local float **ms_ppfFreeFloat;
+  static thread_local int     ms_nFreeCount;
+  static thread_local int     ms_nSoftCount;
+  static thread_local int     ms_nHardCount;
 
 //
 

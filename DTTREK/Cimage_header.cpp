@@ -118,6 +118,8 @@
 #include "dtrekdefs.h"
 #include "dtreksys.h"
 #include "winbmp.h"
+#include "minicbf.h"
+#include "EigerHdf5.h"
 
 #ifdef DTREK_CBF
 #include "cbfdtrek.h"
@@ -248,6 +250,16 @@ Cimage_header::Cimage_header (const Cstring& sFilenameIn)
     m_sFilename = sTemp;
     m_nLength   = 0;
     m_bAllowEnvironmentOverride = TRUE;
+
+    if (dtrek::eiger::bIsEigerHdf5Path(sTemp.string()))
+    {
+        nStat = dtrek::eiger::nReadEigerHdf5Header(sTemp.string(), *this);
+        if (0 == nStat)
+        {
+            m_eThe_State = eImage_header_available_state;
+        }
+        return;
+    }
 
 
     // If filename ends in .Z, uncompress the file to a temporary file first,
@@ -1374,7 +1386,7 @@ Cimage_header::nRead(int* pnFile, const Cstring& rsFilename,
       return (-2);
     }
 
-  static int s_nTimes = 0;
+  static thread_local int s_nTimes = 0;
   if (0 == (s_nTimes % 50))
     {
     }
@@ -1520,12 +1532,14 @@ Cimage_header::nRead(int* pnFile, const Cstring& rsFilename,
 
           nStat = nReadWindowsBMPHeader(pnFile, sNameForTemplate, pcBuffer, this);
 	}
-#ifdef DTREK_CBF
       else if (0 == strncmp("###CBF:", (char *)pcBuffer, 7))
 	{
-	  nStat = nReadCBFHeader(pnFile, sNameForTemplate, pcBuffer, this);
-	}
+	  nStat = nReadMiniCBFHeader(pnFile, sNameForTemplate, pcBuffer, this);
+#ifdef DTREK_CBF
+	  if (0 != nStat)
+	    nStat = nReadCBFHeader(pnFile, sNameForTemplate, pcBuffer, this);
 #endif
+	}
 #ifdef BAS2000
       else if (bFileExists(sNameForBAS2000Inf))
       {
@@ -2284,6 +2298,7 @@ static const IMAGE_FORMAT_TYPE s_c_stImageFormatTypes[]=
     enImage_format_CBFDTREK,        "CBF_DTREK",
     enImage_format_BAS2000,         "BAS2000",
     enImage_format_HIPIC,           "HiPic",
+    enImage_format_EIGER_HDF5,      "EIGER_HDF5",
 
     enImage_format_unknown,         NULL                // by design NULL must be the last string value in this array           
 };

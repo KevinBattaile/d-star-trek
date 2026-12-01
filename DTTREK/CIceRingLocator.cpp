@@ -79,7 +79,7 @@ void CIceRingLocator::vLocateRings(int nImageSeqNumber,
     //-JWP_DBG
     Cbeamdata       oBeamData(oImage, nImageSizeCompressionFactor);
     
-    static itr<double>     s_adKnownIceRingResolution_A;
+    itr<double>     s_adKnownIceRingResolution_A;
     s_adKnownIceRingResolution_A  + 3.917 
                                 + 3.684
                                 + 3.458

@@ -479,7 +479,8 @@ int Cspatial::nRead_BS(const Cstring& sFileset)
     while (fgets(&pcBuf[0],nBufLen-1,pFIn)) {
         sTemp = pcBuf;
         if ((sTemp.find("DATA")==0) && (sTemp.find("SPATIAL") != -1)) {
-            for (pcTemp = strtok(sTemp.string(),"\t\n\r "),nx=0;(pcTemp) && (nx<10-1); pcTemp = strtok(NULL,"\t\n\r "),nx++);            
+            char* pcSave = NULL;
+            for (pcTemp = strtok_r(sTemp.string(),"\t\n\r ",&pcSave),nx=0;(pcTemp) && (nx<10-1); pcTemp = strtok_r(NULL,"\t\n\r ",&pcSave),nx++);            
             if (!pcTemp)
                 pcTemp = "";
             sTemp = pcTemp;

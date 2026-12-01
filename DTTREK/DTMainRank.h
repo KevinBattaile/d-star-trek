@@ -47,6 +47,8 @@
 #ifndef DT_MAIN_RANK_H
 #define DT_MAIN_RANK_H
 
+#include <string>
+#include <vector>
 #include "DTMain.h"
 #include "Cimage_header.h"
 
@@ -91,12 +93,18 @@ class DTREK_EXPORT CDTMainRank : public CDTMain
 public:
     CDTMainRank();
     virtual int nExecute(unsigned int argc, char* argv[]);
+    int nRankHeaderInMemory(Cimage_header& oHeader,
+                            const std::vector<std::string>& vsExtraArgs = std::vector<std::string>(),
+                            bool bQuiet = true,
+                            bool bWriteHeaderFile = false);
+    int nGetCumulativePointCount() const { return m_nCumulativePointCount; }
     void vGetRulesDescription(Cstring& strDesc);
     void vSetSampleNameForReport(Cstring& strSampleNameForReport){m_strSampleNameForReport=strSampleNameForReport;}
 
     
 private:
     virtual void vError(const int nErrorNum, const Cstring& sMessage);
+    void vExecuteRankingRules();
     
     void vRankResolutionShellInfo(Cstring& strDTREKModuleName,
                                   int    nTotalBins,
@@ -136,5 +144,7 @@ private:
 
     bool  m_bRefineRankingInfoMustBeInHeader;
     Cstring m_strSampleNameForReport;
+    bool  m_bQuietOutput;
+    bool  m_bWriteRankHeaderFile;
 };
 #endif// !DT_MAIN_RANK_H

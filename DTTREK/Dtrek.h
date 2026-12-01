@@ -88,8 +88,14 @@
 //+Definitions and constants
 
 // added ndef for alpha compilation since don't need macro on alpha - tlh
+#ifdef __cplusplus
+#include <cmath>
+#include <cstdlib>
+using std::abs;
+#else
 #if (!defined(ALPHA_VMS)) && (!defined(ICC)) && (!defined(SUNOS))
 #define abs(f)			( (f) >=0 ? (f) : -(f))
+#endif
 #endif
 
 #define ABS(f)			( (f) >=0 ? (f) : -(f))
@@ -102,12 +108,14 @@
 #define FALSE         0
 #endif
 
+#ifndef __cplusplus
 #ifndef true
 #define true          1
 #endif
 
 #ifndef false
 #define false         0
+#endif
 #endif
 
 #ifndef NULL
@@ -125,10 +133,9 @@
 #define DIP2030      1
 #define MEDOPTICS    1
 
-//RB Disable CBF for Windows until we sort it out
-//#ifndef WIN32
+#ifdef ENABLE_CBF
     #define DTREK_CBF          1
-//#endif
+#endif
 
 // Typedefs
 

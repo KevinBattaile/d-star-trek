@@ -44,7 +44,9 @@
 */
 #pragma warning(disable:4786)
 
+#include <cstring>
 #include "DTMainRanker.h"
+#include "EigerStreamPipeline.h"
 
 #ifdef SSI_PC
 #define main   dtranker_main
@@ -53,6 +55,15 @@
 int main(int   argc,     // Command line argument count
          char *argv[])   // Pointers to command line args
 {
+    for (int i = 1; i < argc; ++i)
+    {
+        if (argv[i] && 0 == std::strcmp(argv[i], "--stream-zmq"))
+        {
+            return dtrek::eiger::nRunStreamCli(
+                argc, argv, dtrek::eiger::eStreamAnalysisMode::Rank);
+        }
+    }
+
     CDTMainRanker         oMainRanker;
     
     return  oMainRanker.nExecute(argc, argv);

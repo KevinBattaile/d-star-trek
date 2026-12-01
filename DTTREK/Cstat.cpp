@@ -540,8 +540,8 @@ Cstat::vGrowList(int nSizeDesired)
 
 CstatValue Cstat::fNormalDeviate(CstatValue fAverage,CstatValue fSigma) {
     
-    static int iset=0;
-    static float gset;
+    static thread_local int iset=0;
+    static thread_local float gset;
     float fac,rsq,v1,v2;
     
     if (iset == 0) { // We don't have an extra deviate handy, so
@@ -570,7 +570,7 @@ CstatValue Cstat::fNormalDeviate(CstatValue fAverage,CstatValue fSigma) {
 
 CstatValue Cstat::fPoissonDeviate(CstatValue fAverage) {
     
-    static float sq,alxm,g,oldm=(-1.0); // oldm is a flag for whether fAverage has changed since last call. 
+    static thread_local float sq,alxm,g,oldm=(-1.0); // oldm is a flag for whether fAverage has changed since last call. 
     static float  Gs_fPI                 = (3.14159265f);
     float em,t,y;
     
@@ -631,15 +631,15 @@ CstatValue Cstat::fUniformDeviate(int nSeed ) {
     const double EPS = 1.2e-7;
     const double RNMX = (1.0-EPS);
 
-    static int idum;
+    static thread_local int idum;
 
     if (nSeed<0)
         idum = nSeed;
 
     int j;
     long k;
-    static long iy=0;
-    static long iv[NTAB];
+    static thread_local long iy=0;
+    static thread_local long iv[NTAB];
     float temp;
 
     if (idum <= 0 || !iy) {         //Initialize.

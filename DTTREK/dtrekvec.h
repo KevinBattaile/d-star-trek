@@ -454,15 +454,15 @@ DTREK_EXPORT int double_cmp_tol(const void* a,const void* b);
 }
 #endif // !WIN32
 
-DTREK_EXPORT extern float g_fCmpFloatsTol;
-DTREK_EXPORT extern double g_fCmpDoublesTol;
-DTREK_EXPORT extern int* g_pnCmpInts;
-DTREK_EXPORT extern float* g_pfCmpFloats;
-DTREK_EXPORT extern double* g_pfCmpDoubles;
-DTREK_EXPORT extern Cstring* g_psCmpCstrings;
+DTREK_EXPORT extern thread_local float g_fCmpFloatsTol;
+DTREK_EXPORT extern thread_local double g_fCmpDoublesTol;
+DTREK_EXPORT extern thread_local int* g_pnCmpInts;
+DTREK_EXPORT extern thread_local float* g_pfCmpFloats;
+DTREK_EXPORT extern thread_local double* g_pfCmpDoubles;
+DTREK_EXPORT extern thread_local Cstring* g_psCmpCstrings;
 
-DTREK_EXPORT extern itr<int> g_anSwapSizes;
-DTREK_EXPORT extern itr<void*> g_apvSwapPointers;
+DTREK_EXPORT extern thread_local itr<int> g_anSwapSizes;
+DTREK_EXPORT extern thread_local itr<void*> g_apvSwapPointers;
 DTREK_EXPORT int qsort_swap_arrays(const void  *elem1, const void *elem2,size_t width);
 DTREK_EXPORT void qsortswap(void* base,size_t num,size_t width,int (*compare )(const void *elem1, const void *elem2 ),int(*myswap)(const void  *elem1, const void *elem2,size_t width));
 

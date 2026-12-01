@@ -984,7 +984,7 @@ int MSCString::nReverseFind(const MSCString &s,
  ****************************************************************************/
 
 bool MSCString::bRegularMatch(const Cstring& sPattern) const  {
-    static Stringreg oReg;
+    static thread_local Stringreg oReg;
 
     return (0==oReg.nParse(*this,sPattern));
 };
@@ -1467,14 +1467,15 @@ int MSCString::nListToVector(std::vector<MSCString>& saArray, char* pcListSepara
     saArray.clear(); 
     MSCString      ss;
 
-    char*       pc = strtok(sCopy.m_pcString, pcListSeparators);
+    char*       pcSave = NULL;
+    char*       pc = strtok_r(sCopy.m_pcString, pcListSeparators, &pcSave);
     if( !pc )
         return -1;
     
     ss = pc;
     saArray.push_back(ss);
     
-    while(NULL != (pc = strtok(NULL, pcListSeparators)) )
+    while(NULL != (pc = strtok_r(NULL, pcListSeparators, &pcSave)) )
     {
         ss = pc;
         saArray.push_back(ss);
@@ -1490,14 +1491,15 @@ int MSCString::nListToVector(std::vector<int>& naArray, char* pcListSeparators)
     naArray.clear(); 
     int      nn=0;
 
-    char*       pc = strtok(sCopy.m_pcString, pcListSeparators);
+    char*       pcSave = NULL;
+    char*       pc = strtok_r(sCopy.m_pcString, pcListSeparators, &pcSave);
     if( !pc )
         return -1;
     
     nn = atoi(pc);
     naArray.push_back(nn);
     
-    while(NULL != (pc = strtok(NULL, pcListSeparators)) )
+    while(NULL != (pc = strtok_r(NULL, pcListSeparators, &pcSave)) )
     {
         nn = atoi(pc);
         naArray.push_back(nn);
@@ -1512,14 +1514,15 @@ int MSCString::nListToVector(std::vector<double>& daArray, char* pcListSeparator
     daArray.clear(); 
     double      dd=0;
 
-    char*       pc = strtok(sCopy.m_pcString, pcListSeparators);
+    char*       pcSave = NULL;
+    char*       pc = strtok_r(sCopy.m_pcString, pcListSeparators, &pcSave);
     if( !pc )
         return -1;
     
     dd = atof(pc);
     daArray.push_back(dd);
     
-    while(NULL != (pc = strtok(NULL, pcListSeparators)) )
+    while(NULL != (pc = strtok_r(NULL, pcListSeparators, &pcSave)) )
     {
         dd = atof(pc);
         daArray.push_back(dd);
@@ -1534,14 +1537,16 @@ int MSCString::nListToVector(std::vector<double>& daArray, char cListSeparator)
     daArray.clear(); 
     double      dd=0;
 
-    char*       pc = strtok(sCopy.m_pcString, &cListSeparator);
+    char        acSep[2] = { cListSeparator, '\0' };
+    char*       pcSave = NULL;
+    char*       pc = strtok_r(sCopy.m_pcString, acSep, &pcSave);
     if( !pc )
         return -1;
     
     dd = atof(pc);
     daArray.push_back(dd);
     
-    while(NULL != (pc = strtok(NULL, &cListSeparator)) )
+    while(NULL != (pc = strtok_r(NULL, acSep, &pcSave)) )
     {
         dd = atof(pc);
         daArray.push_back(dd);

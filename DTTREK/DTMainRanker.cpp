@@ -60,6 +60,12 @@
 #include "Csource.h"
 #include "Cscan.h"
 
+#include <filesystem>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
 #include "CCommandLine.h"
 
 #if !defined(VC6)
@@ -113,39 +119,27 @@ class CDTMainRankerEnvironment
 {
 public:
     CDTMainRankerEnvironment()
+        // Temporarily disable nonuniformity info using thread-local env overrides
+        // so concurrent dtranker runs never mutate the process-wide environment.
+        : m_oCCDNonunfInfo("CCD_NONUNF_INFO", "None"),
+          m_oRXNonunfInfo("RX_NONUNF_INFO", "None"),
+          m_oCCDNonunfType("CCD_NONUNF_TYPE", "None"),
+          m_oRXNonunfType("RX_NONUNF_TYPE", "None"),
+          m_oNonunfOKValue("DTREK_NONUNF_OKVALUE", "1")
     {
-        // Temporarily disable nonuniformity info, because it breaks the ice-ring finding mechanism
-        m_strSaveEnvCCDNonunfInfo = sGetEnv(Cstring("CCD_NONUNF_INFO"));
-        m_strSaveEnvRXNonunfInfo  = sGetEnv(Cstring("RX_NONUNF_INFO"));
-        m_strSaveEnvCCDNonunfType = sGetEnv(Cstring("CCD_NONUNF_TYPE"));
-        m_strSaveEnvRXNonunfType  = sGetEnv(Cstring("RX_NONUNF_TYPE"));
-        
-        m_strSaveEnvNonunfOKValue = sGetEnv(Cstring("DTREK_NONUNF_OKVALUE"));
-    
-        nPutEnv(Cstring("CCD_NONUNF_INFO"), Cstring("None") );
-        nPutEnv(Cstring("RX_NONUNF_INFO"), Cstring("None") );
-        nPutEnv(Cstring("CCD_NONUNF_TYPE"), Cstring("None") );
-        nPutEnv(Cstring("RX_NONUNF_TYPE"), Cstring("None") );
-        
-        nPutEnv(Cstring("DTREK_NONUNF_OKVALUE"), Cstring(1));
     }
 
-    ~CDTMainRankerEnvironment()
-    {
-        nPutEnv(Cstring("CCD_NONUNF_INFO"), m_strSaveEnvCCDNonunfInfo);
-        nPutEnv(Cstring("RX_NONUNF_INFO"), m_strSaveEnvRXNonunfInfo);
-        nPutEnv(Cstring("CCD_NONUNF_TYPE"), m_strSaveEnvCCDNonunfType);
-        nPutEnv(Cstring("RX_NONUNF_TYPE"), m_strSaveEnvRXNonunfType);
-        
-        nPutEnv(Cstring("DTREK_NONUNF_OKVALUE"), m_strSaveEnvNonunfOKValue);
-    }
+    ~CDTMainRankerEnvironment() = default;
+
 private:
-        Cstring             m_strSaveEnvCCDNonunfInfo;
-        Cstring             m_strSaveEnvRXNonunfInfo; 
-        Cstring             m_strSaveEnvCCDNonunfType;
-        Cstring             m_strSaveEnvRXNonunfType; 
-        Cstring             m_strSaveEnvNonunfOKValue;
+    CScopedThreadEnv m_oCCDNonunfInfo;
+    CScopedThreadEnv m_oRXNonunfInfo;
+    CScopedThreadEnv m_oCCDNonunfType;
+    CScopedThreadEnv m_oRXNonunfType;
+    CScopedThreadEnv m_oNonunfOKValue;
 };
+
+static std::mutex g_oRankerResultsMutex;
 
 CDTMainRanker::CDTMainRanker() :
     m_strImageFilePath(""),
@@ -175,6 +169,10 @@ CDTMainRanker::CDTMainRanker() :
     m_strExcludeRankRules(""),
     m_bUseNonunf(true),
     m_strETE(""),
+    m_strWorkDir(""),
+    m_strRunPrefix(""),
+    m_bUserSpecifiedResultsFile(false),
+    m_nLastCumulativeRank(0),
     m_strSampleNameForReport(""),
     m_bRulesHelpOnly(false)
 {
@@ -251,6 +249,32 @@ int CDTMainRanker::nExecute(unsigned int argc, char* argv[])
         return 0;
     }
 
+    // Apply per-run working directory / prefix isolation via thread-local DTREK_PREFIX
+    // so concurrent dtranker invocations never collide on dtranker_*.head or RankSummary.txt.
+    std::unique_ptr<CScopedThreadEnv> poScopedPrefix;
+    if ("" != m_strWorkDir || "" != m_strRunPrefix)
+    {
+        std::string sEffectivePrefix;
+        if ("" != m_strWorkDir)
+        {
+            std::string sDir(m_strWorkDir.string());
+            std::error_code ec;
+            std::filesystem::create_directories(sDir, ec);
+            if (!sDir.empty() && sDir.back() != '/' && sDir.back() != '\\')
+                sDir.push_back('/');
+            sEffectivePrefix = sDir;
+        }
+        if ("" != m_strRunPrefix)
+        {
+            sEffectivePrefix += m_strRunPrefix.string();
+        }
+        poScopedPrefix = std::make_unique<CScopedThreadEnv>("DTREK_PREFIX", sEffectivePrefix);
+        if (!m_bUserSpecifiedResultsFile)
+        {
+            m_strResultsFileName = Cstring((sEffectivePrefix + c_pcResultsFile).c_str());
+        }
+    }
+
     if( "" == m_strCurrentHeaderFilePath && !bCreateImageHeaderFile() )
     {
         DTREK_ERROR(2, "ERROR: dtranker - specified image/header file is not available.");
@@ -307,7 +331,26 @@ int CDTMainRanker::nExecute(unsigned int argc, char* argv[])
 
 bool CDTMainRanker::bCommandArgumentArrayToRankerCommandLineParameters(unsigned int argc, char* argv[])
 {
-    CCoreTclParam       tclParam(argc, argv);
+    // Pre-scan optional POSIX-style -workdir / -prefix flags so callers can use
+    // either key=value (workdir=..., prefix=...) or -workdir <dir> / -prefix <pfx>.
+    std::vector<char*> vpFilteredArgv;
+    vpFilteredArgv.reserve(argc);
+    for (unsigned int ii = 0; ii < argc; ++ii)
+    {
+        if (ii > 0 && argv[ii] && 0 == strcmp(argv[ii], "-workdir") && (ii + 1) < argc)
+        {
+            m_strWorkDir = argv[++ii];
+            continue;
+        }
+        if (ii > 0 && argv[ii] && 0 == strcmp(argv[ii], "-prefix") && (ii + 1) < argc)
+        {
+            m_strRunPrefix = argv[++ii];
+            continue;
+        }
+        vpFilteredArgv.push_back(argv[ii]);
+    }
+
+    CCoreTclParam       tclParam((unsigned int)vpFilteredArgv.size(), vpFilteredArgv.data());
 
     //////////////////////////////////////////////////////////////////////////
     // Check if the user requested help on the current rules:
@@ -388,6 +431,14 @@ bool CDTMainRanker::bCommandArgumentArrayToRankerCommandLineParameters(unsigned 
         m_bUseNonunf = false;
 
     m_strETE = tclParam.GetParamString (c_pcETE, bFound);
+
+    Cstring strWorkDirArg = tclParam.GetParamString ("workdir", bFound);
+    if (bFound && "" != strWorkDirArg)
+        m_strWorkDir = strWorkDirArg;
+
+    Cstring strPrefixArg = tclParam.GetParamString ("prefix", bFound);
+    if (bFound && "" != strPrefixArg)
+        m_strRunPrefix = strPrefixArg;
 
     return true;
 }
@@ -1145,6 +1196,8 @@ bool CDTMainRanker::bOutputResults(int nNumberOfRankingRules)
     if( "" == m_strResultsFileName || m_nNumberOfFilePathChars < l_nMinNumberOfFilePathChars ) // sanity check
         return false;
 
+    std::lock_guard<std::mutex> oResultsLock(g_oRankerResultsMutex);
+
     /////////////////////////////////////////////////////
     // Check if the file exists already
     bool            bPreExistentFile = bFileExists(m_strResultsFileName);
@@ -1229,6 +1282,7 @@ bool CDTMainRanker::bOutputResults(int nNumberOfRankingRules)
     
     if( 0 != oHeader.nGetValue("DTRANK_RANK_CUMULATIVE", &nVal) )
         nVal = 0;
+    m_nLastCumulativeRank = nVal;
     
     sprintf(cRuleTxt, "%7d", nVal); // => cRuleTxt array size must be at least 7+1
     strLine += Cstring(cRuleTxt);
@@ -1317,6 +1371,7 @@ bool CDTMainRanker::bGenerateSampleNameForReport()
 /////////////////////////////////////////////////////////////////////////////////////////////
 bool CDTMainRanker::bParseResultsFileOption()
 {
+    m_bUserSpecifiedResultsFile = false;
     // If no user input, use default file name and default number of chars in file path.
     if( "" == m_strResultsFileName )
     {
@@ -1340,10 +1395,14 @@ bool CDTMainRanker::bParseResultsFileOption()
                 m_strResultsFileName = c_pcResultsFile;
             }
             else
+            {
                 m_strResultsFileName = asParams[0];
+                m_bUserSpecifiedResultsFile = true;
+            }
             break;
         case 2:
             m_strResultsFileName = asParams[0];
+            m_bUserSpecifiedResultsFile = true;
             if( asParams[1].bIsNumeric() )
             {
                 int     nTemp = atoi(asParams[1].string());
@@ -1529,6 +1588,20 @@ void CDTMainRanker::vError(const int nErrorNum, const Cstring& sMessage)
        "                   NOTE: If the file already exists, it will be appended.\n"
        "                   DEFAULTS: sResultsFileName = RankSummary.txt.\n"
        "                   nImagePathChars = 24.\n"
+       "\n"
+       "workdir=\"sDir\" / -workdir sDir\n"
+       "                   Per-run working directory for isolated intermediate files\n"
+       "                   (dtranker_*.head, dtranker_find.ref, RankSummary.txt)\n"
+       "                   when running multiple dtranker instances concurrently.\n"
+       "\n"
+       "prefix=\"sPrefix\" / -prefix sPrefix\n"
+       "                   Optional filename prefix within workdir (or cwd) for\n"
+       "                   isolated intermediate files.\n"
+       "\n"
+       "--stream-zmq <endpoint> [dtstream options]\n"
+       "                   Consume a live Dectris Eiger Simplon ZeroMQ stream\n"
+       "                   (dheader-1.0 / dimage-1.0 / dseries_end-1.0) in memory\n"
+       "                   and score frames concurrently (rank mode).\n"
        "\n"
        "\n"
        "Examples:\n"

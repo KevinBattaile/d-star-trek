@@ -1,0 +1,29 @@
+# Out-of-tree CMake build directories
+build/
+build-*/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+Makefile.cmake
+Testing/
+
+# Legacy Makefile build artifacts
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+bin_linux/
+bin_darwin11/
+bin_*/
+
+# Editor and OS temporary files
+*.swp
+*.swo
+*~
+.#*
+\#*#
+.DS_Store
+.vscode/
+.idea/
+compile_commands.json

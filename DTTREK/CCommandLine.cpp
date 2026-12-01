@@ -45,15 +45,15 @@
 #include "CCommandLine.h"
 #include "dtreksys.h"
 
-char*                   g_pcHelp = NULL;
-bool                    m_bCommandLinePassive = false;
-itr<int>                g_anOptionBuf;
-itr<double>             g_afOptionBuf;
-std::vector<Cstring>    g_asOptionBuf;
-Cstring                 g_sOptionArg;
-char**                  g_ppcOptionArgs = NULL;
-int                     g_nArgc = 0;
-int                     g_nAllocArgc = 0;
+thread_local char*                   g_pcHelp = NULL;
+thread_local bool                    m_bCommandLinePassive = false;
+thread_local itr<int>                g_anOptionBuf;
+thread_local itr<double>             g_afOptionBuf;
+thread_local std::vector<Cstring>    g_asOptionBuf;
+thread_local Cstring                 g_sOptionArg;
+thread_local char**                  g_ppcOptionArgs = NULL;
+thread_local int                     g_nArgc = 0;
+thread_local int                     g_nAllocArgc = 0;
 
 int nFreeCommandLine()
 {
@@ -163,7 +163,8 @@ int nReadCommandLine(int& nArg, unsigned int argc, char* argv[], const char* apc
                     nArgCount++;
                 }
 
-                for (pcTok = strtok(pcBuf,"\t\n\r ");pcTok;pcTok = strtok(NULL,"\t\n\r ")) {
+                char* pcSave = NULL;
+                for (pcTok = strtok_r(pcBuf,"\t\n\r ",&pcSave);pcTok;pcTok = strtok_r(NULL,"\t\n\r ",&pcSave)) {
                     if( nPass) {
                         g_ppcOptionArgs[nArgCount] = new char[strlen(pcTok)+1];
                         strcpy(g_ppcOptionArgs[nArgCount],pcTok);

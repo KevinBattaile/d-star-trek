@@ -55,6 +55,11 @@ public:
     ~CDTMainRanker();
     virtual int nExecute(unsigned int argc, char* argv[]);
 
+    // Per-run isolation settings for concurrent execution
+    void vSetWorkDir(const Cstring& strWorkDir) { m_strWorkDir = strWorkDir; }
+    void vSetRunPrefix(const Cstring& strRunPrefix) { m_strRunPrefix = strRunPrefix; }
+    int  nGetLastCumulativeRank() const { return m_nLastCumulativeRank; }
+
 private:
     virtual void vError(const int nErrorNum, const Cstring& sMessage);
     
@@ -101,6 +106,10 @@ private:
 
     bool                m_bUseNonunf;
     Cstring             m_strETE;
+    Cstring             m_strWorkDir;
+    Cstring             m_strRunPrefix;
+    bool                m_bUserSpecifiedResultsFile;
+    int                 m_nLastCumulativeRank;
 
     typedef enum
     {

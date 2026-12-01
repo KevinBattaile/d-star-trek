@@ -46,11 +46,11 @@
 #include "Cstring.h"
 
 
-DTREK_EXPORT extern char* g_pcHelp;
-DTREK_EXPORT extern itr<int> g_anOptionBuf;
-DTREK_EXPORT extern itr<double> g_afOptionBuf;
-DTREK_EXPORT extern std::vector<Cstring> g_asOptionBuf;
-DTREK_EXPORT extern Cstring g_sOptionArg;
+DTREK_EXPORT extern thread_local char* g_pcHelp;
+DTREK_EXPORT extern thread_local itr<int> g_anOptionBuf;
+DTREK_EXPORT extern thread_local itr<double> g_afOptionBuf;
+DTREK_EXPORT extern thread_local std::vector<Cstring> g_asOptionBuf;
+DTREK_EXPORT extern thread_local Cstring g_sOptionArg;
 DTREK_EXPORT extern char** g_apcForbidden;
 
 

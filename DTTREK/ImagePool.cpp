@@ -46,6 +46,7 @@
 #include "ImagePool.h"
 
 CImagePool* CImagePool::ms_poInstance = NULL;
+std::mutex CImagePool::ms_oInstanceMutex;
 
 CImagePool::CImagePool()
 {
@@ -62,6 +63,7 @@ CImagePool::~CImagePool()
 
 CImagePool* CImagePool::poGetInstance()
 {
+    std::lock_guard<std::mutex> oLock(ms_oInstanceMutex);
     if( !ms_poInstance )
     {
         ms_poInstance = new CImagePool();
@@ -72,6 +74,7 @@ CImagePool* CImagePool::poGetInstance()
 
 Cimage* CImagePool::poGetImage(const Cstring& strPath, bool bCollectGarbage)
 {
+    std::lock_guard<std::mutex> oLock(m_oMutex);
     Cimage*     pImage = NULL;
     
     std::map<Cstring, Cimage*>::iterator         oIt;
@@ -85,7 +88,7 @@ Cimage* CImagePool::poGetImage(const Cstring& strPath, bool bCollectGarbage)
     else // create a new image
     {
         if( bCollectGarbage )
-            vCollectGarbage();
+            vCollectGarbageLocked();
         
         pImage = new Cimage(strPath);
         m_map_pImages.insert(std::pair<Cstring,Cimage*>(strPath,pImage));
@@ -99,6 +102,7 @@ Cimage* CImagePool::poGetImage(const Cstring& strPath, bool bCollectGarbage)
 Cimage* CImagePool::poGetImage(const int nDim0, const int nDim1, const eImage_data_types eD, 
                                Cstring& strName, bool bCollectGarbage)
 {
+    std::lock_guard<std::mutex> oLock(m_oMutex);
     Cimage*     pImage = NULL;
     
     std::map<Cstring, Cimage*>::iterator         oIt;
@@ -117,7 +121,7 @@ Cimage* CImagePool::poGetImage(const int nDim0, const int nDim1, const eImage_da
     if( !bFound ) // create a new image
     {
         if( bCollectGarbage )
-            vCollectGarbage();
+            vCollectGarbageLocked();
 
         pImage = new Cimage(nDim0, nDim1, eD, strName);
         m_map_pImages.insert(std::pair<Cstring,Cimage*>(strName,pImage));
@@ -129,6 +133,12 @@ Cimage* CImagePool::poGetImage(const int nDim0, const int nDim1, const eImage_da
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void CImagePool::vCollectGarbage()
+{
+    std::lock_guard<std::mutex> oLock(m_oMutex);
+    vCollectGarbageLocked();
+}
+
+void CImagePool::vCollectGarbageLocked()
 {
     // Clean the map of all images that are not in use
     Cimage*     pImage = NULL;
@@ -155,6 +165,7 @@ void CImagePool::vCollectGarbage()
 // creating a new image.
 bool CImagePool::bFreeImage(const Cstring& strPath, bool bDelete)
 {
+    std::lock_guard<std::mutex> oLock(m_oMutex);
     Cimage*     pImage = NULL;
     
     std::map<Cstring, Cimage*>::iterator      oIt;

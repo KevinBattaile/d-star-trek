@@ -8,7 +8,7 @@
 // 943072401 with the University of Chicago, Operator of
 // Argonne National Laboratory.
 //
-// CoreSocket.cpp       Initial author: John Edwards  13-May-2005
+// CoreSocket.h         Initial author: John Edwards  13-May-2005
 // This file contains the definitions of class CDTCoreSocket
 
 /*
@@ -47,39 +47,39 @@
 #ifndef CORESOCKET_H
 #define CORESOCKET_H
 
-#include "pinet.h"  // ptypes stuff
+#include <string>
 #include "Cstring.h"
 
 typedef MSCString CString;
 
-class DTREK_EXPORT CDTCoreSocket  
+class DTREK_EXPORT CDTCoreSocket
 {
 public:
-     // public member vairables
+     // public member variables
      bool m_bConnected;
 
 private:
      // private member variables
-     const char * m_strHostIP;
+     std::string m_strHostIP;
      int m_iPort;
      bool m_bServer;
-     CString m_strLastError;
+     int m_nMaxPendingConnections;
+     std::string m_strLastError;
 
-     pt::ipstream * m_hConnectionSocket;
-     pt::ipstmserver * m_hListenSocket;
+     int m_nConnectionFd;
+     int m_nListenFd;
 
 public:
      int IsConnected();
      // public methods
-     const char * GetLastError() const { return m_strLastError; }
+     const char * GetLastError() const { return m_strLastError.c_str(); }
      int ConnectToServer(const int iPort, const char * hostIP);
      bool SendString(CString str);
      bool ReceiveString(CString& strReceivedString);
 
-    // These methods are private to enforce proper usage from within d*TREK.
+     // These methods are private to enforce proper usage from within d*TREK.
 private:
      bool AcceptClientConnection(const int iPort, const int TimeOut = 10);
-//     CDTCoreSocket* AcceptMultipleClientConnections( const int iPort );
      bool Init(const char * hostIP, const int iPort, bool bServer);
      bool SetMaxPendingConnections(int iMaxConn);
      void Disconnect();
@@ -94,10 +94,13 @@ public:
      CDTCoreSocket();
      virtual ~CDTCoreSocket();
 
+     // Non-copyable (owns POSIX file descriptors)
+     CDTCoreSocket(const CDTCoreSocket&) = delete;
+     CDTCoreSocket& operator=(const CDTCoreSocket&) = delete;
+
 protected:
      // protected methods
-     pt::ipstmserver * CreateServerSocket(int iPort);
-
+     int CreateServerSocket(int iPort);
 };
 
 #endif // !CORESOCKET_H

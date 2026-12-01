@@ -64,7 +64,7 @@
 #define dskbw_  dskbw
 #define dskbww_ dskbww
 
-static FILE *fp[4] = {NULL, NULL, NULL, NULL};
+static thread_local FILE *fp[4] = {NULL, NULL, NULL, NULL};
 
 /*
  * ***********************************

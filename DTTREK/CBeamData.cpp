@@ -397,10 +397,10 @@ int Cbeamdata::nBuildAveragePeak(int nDataPerPixel,float fRejectPercent) {
     float fSpotSizeSigma;
 
     const int nMaxInSpot = 1000;
-    static int nSpotStack0[nMaxInSpot+10];
-    static int nSpotStack1[nMaxInSpot+10];
-    static int nSpot0[nMaxInSpot];
-    static int nSpot1[nMaxInSpot];
+    static thread_local int nSpotStack0[nMaxInSpot+10];
+    static thread_local int nSpotStack1[nMaxInSpot+10];
+    static thread_local int nSpot0[nMaxInSpot];
+    static thread_local int nSpot1[nMaxInSpot];
     int nStackPoint;
     int nPixelsInSpot;
 
@@ -1457,13 +1457,13 @@ int Cbeamdata::nSimplexRun(double fValue,double* afDelta,double* afStep) {
 
     int nVerbose = 0;
     
-    static double m_aafParamPointVectors[nSIMPLEXPARAMS+1][nSIMPLEXPARAMS];
-    static double m_afParamPointValues[nSIMPLEXPARAMS+1];
-    static double m_afParamPointSum[nSIMPLEXPARAMS];
-    static double m_afParamGoodPoint[nSIMPLEXPARAMS];
-    static int m_nSimplexState1;
-    static int m_nSimplexState2;
-    static int m_nSimplexPoints;
+    static thread_local double m_aafParamPointVectors[nSIMPLEXPARAMS+1][nSIMPLEXPARAMS];
+    static thread_local double m_afParamPointValues[nSIMPLEXPARAMS+1];
+    static thread_local double m_afParamPointSum[nSIMPLEXPARAMS];
+    static thread_local double m_afParamGoodPoint[nSIMPLEXPARAMS];
+    static thread_local int m_nSimplexState1;
+    static thread_local int m_nSimplexState2;
+    static thread_local int m_nSimplexPoints;
 
     if (afStep) {
         m_nSimplexState1 = 0;

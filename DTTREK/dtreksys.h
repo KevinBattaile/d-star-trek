@@ -62,6 +62,54 @@
 
 
 #include <algorithm> // for std::swap
+#include <string>
+
+// Thread-local environment overrides checked before ::getenv() by sGetEnv().
+// Allows concurrent threads (e.g. parallel dtranker/dtfind runs) to isolate
+// DTREK_PREFIX and detector nonuniformity overrides without mutating the
+// process-wide environment.
+DTREK_EXPORT void vSetThreadEnvOverride(const std::string& sKey, const std::string& sValue);
+DTREK_EXPORT void vClearThreadEnvOverride(const std::string& sKey);
+DTREK_EXPORT bool bGetThreadEnvOverride(const std::string& sKey, std::string& sValueOut);
+
+class DTREK_EXPORT CScopedThreadEnv
+{
+public:
+    CScopedThreadEnv(const std::string& sKey, const std::string& sValue)
+        : m_sKey(sKey), m_bHadPrev(false), m_bActive(true)
+    {
+        m_bHadPrev = bGetThreadEnvOverride(m_sKey, m_sPrevValue);
+        vSetThreadEnvOverride(m_sKey, sValue);
+    }
+
+    CScopedThreadEnv(const CScopedThreadEnv&) = delete;
+    CScopedThreadEnv& operator=(const CScopedThreadEnv&) = delete;
+
+    CScopedThreadEnv(CScopedThreadEnv&& oOther) noexcept
+        : m_sKey(std::move(oOther.m_sKey)),
+          m_sPrevValue(std::move(oOther.m_sPrevValue)),
+          m_bHadPrev(oOther.m_bHadPrev),
+          m_bActive(oOther.m_bActive)
+    {
+        oOther.m_bActive = false;
+    }
+
+    ~CScopedThreadEnv()
+    {
+        if (!m_bActive)
+            return;
+        if (m_bHadPrev)
+            vSetThreadEnvOverride(m_sKey, m_sPrevValue);
+        else
+            vClearThreadEnvOverride(m_sKey);
+    }
+
+private:
+    std::string m_sKey;
+    std::string m_sPrevValue;
+    bool        m_bHadPrev;
+    bool        m_bActive;
+};
 
 //+Definitions and constants
 
@@ -157,7 +205,7 @@ DTREK_EXPORT int nPrintTable(Cstring& sTableTitle,
                              itr<double>& afValues,
                              bool bLastRowIsSummary);
 
-extern Cstring* g_psPrintfLog;
+extern thread_local Cstring* g_psPrintfLog;
 DTREK_EXPORT int lprintf(const char* pcFormat,...);
 
 #ifdef VC9
@@ -166,7 +214,7 @@ char* dt_strncpy(char *strDest, const char *strSource, size_t count);
 char* dt_strtok(char *strToken, const char *strDelimit);
 #endif
 
-extern Cstring g_sCommandLine;
+extern thread_local Cstring g_sCommandLine;
 
 float fSwapFloat(float fFloat);
 float fVAXtoIEEE(float *pfTemp);

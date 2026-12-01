@@ -873,7 +873,7 @@ Creflnlist::nWrite(const Cstring& sFilename, int *pnIndex,
   int nLastLocal;
   int nNumWritten = 0;
   FILE* pFOut;
-  static Cstring sTemp;
+  static thread_local Cstring sTemp;
 
 
   // If the user specified an output stream, then we should
@@ -4264,7 +4264,7 @@ int Creflnlist::nReadHeader(const Cstring& sFilename,
                             tagBinary_Ref_Header& oHeader,
                             int& nBytesOrLinesRead) 
 {
-    static  Cstring     oLabel("");
+    static thread_local Cstring     oLabel("");
     int                 nSkipLines = 0;
     int                 nx = 0, ny = 0;
     char*               pcTok = NULL;
@@ -4279,16 +4279,17 @@ int Creflnlist::nReadHeader(const Cstring& sFilename,
 
 
   Cstring sTemp;
-  pcTok = strtok(*ppcBuffer,"\n\r\t ");
+  char* pcSave = NULL;
+  pcTok = strtok_r(*ppcBuffer,"\n\r\t ",&pcSave);
   if ((!pcTok) || (1!=sscanf(pcTok,"%d",&m_nIntReflnFields)))
       return 1;
-  pcTok = strtok(NULL,"\n\r\t ");
+  pcTok = strtok_r(NULL,"\n\r\t ",&pcSave);
   if ((!pcTok) || (1!=sscanf(pcTok,"%d",&m_nFloatReflnFields)))
       return 1;
-  pcTok = strtok(NULL,"\n\r\t ");
+  pcTok = strtok_r(NULL,"\n\r\t ",&pcSave);
   if ((!pcTok) || (1!=sscanf(pcTok,"%d",&m_nCstringReflnFields)))
       return 1;
-  pcTok = strtok(NULL,"\n\r\t ");
+  pcTok = strtok_r(NULL,"\n\r\t ",&pcSave);
   if (!pcTok)
       return 1;
   if (1==sscanf(pcTok,"%d",&nSkipLines)) {
@@ -4296,7 +4297,7 @@ int Creflnlist::nReadHeader(const Cstring& sFilename,
       // Read in the embedded header.
       // The first read simply gets the first '\n'
       for (nx=0;nx<nSkipLines;nx++) {
-          pcTok = strtok(NULL,"\n\r");
+          pcTok = strtok_r(NULL,"\n\r",&pcSave);
           if (!pcTok)
               return 1;
           sTemp += pcTok;
@@ -4332,20 +4333,20 @@ int Creflnlist::nReadHeader(const Cstring& sFilename,
   
   for (i = 0; i < m_nIntReflnFields;    i++) {
       if (!pcTok)
-          pcTok = strtok(NULL,"\n\r");
+          pcTok = strtok_r(NULL,"\n\r",&pcSave);
       if ((!pcTok) || (strchr(pcTok,' ')))
           return 1;
       *(m_psIntNames+i) = pcTok;
       pcTok = NULL;
   }
   for (i = 0; i < m_nFloatReflnFields;  i++) {
-      pcTok = strtok(NULL,"\n\r");
+      pcTok = strtok_r(NULL,"\n\r",&pcSave);
       if ((!pcTok) || (strchr(pcTok,' ')))
           return 1;
       *(m_psFloatNames+i) = pcTok;
   }
   for (i = 0; i < m_nCstringReflnFields; i++) {
-      pcTok = strtok(NULL,"\n\r");
+      pcTok = strtok_r(NULL,"\n\r",&pcSave);
       if ((!pcTok) || (strchr(pcTok,' ')))
           return 1;
       *(m_psCstringNames+i) = pcTok;
@@ -5519,8 +5520,8 @@ int Creflnlist::nDiffs(int nNumConstantFields,
 int Creflnlist::nDisplayLog(int nVerbose) {
     int nx,ny;
     int nTab;
-    static Cstring sBuf;
-    static Cstring sOutBuf;
+    static thread_local Cstring sBuf;
+    static thread_local Cstring sOutBuf;
     char* pcTok;
     bool bTerminationOkay;
 
@@ -5842,8 +5843,8 @@ int Creflnlist::nGenerateLog(Cstring& sLogbuf,const Cstring& sFilename,tagBinary
     char* pcTok,*pcTok2;
     bool bAppendNewLog;
 
-    static Cstring sBuf;
-    static Cstring sTemp;
+    static thread_local Cstring sBuf;
+    static thread_local Cstring sTemp;
 
     // Should we append new log information, or
     // are we working in "silent" mode.  This allows the user
@@ -5997,7 +5998,7 @@ int tagBinary_Ref_Header::nReadHeader(const Cstring& sFilename,
     char*   pBufferIn = *ppcBuffer;
 
     int     nVerbose = 2;
-    static  Cstring sTemp;
+    static thread_local Cstring sTemp;
 
     int     nCount;
 
@@ -6262,8 +6263,8 @@ int tagBinary_Ref_Header::nLoadHeader(Creflnlist& oReflnlist,const char* pcSelec
 
 int tagBinary_Ref_Header::nWrite(FILE* pFOut,Crefln& oRefln,const char* pcSelectIn) {
     
-    static char* pcBuf = NULL;
-    static int  nBufSize = 0;
+    static thread_local char* pcBuf = NULL;
+    static thread_local int  nBufSize = 0;
     char* pcPoint;
     int nx,ny;
     int nTotalStringBytesWritten = 0;
@@ -6361,7 +6362,7 @@ int tagBinary_Ref_Header::nRead(char* pcBuf,Crefln& oRefln) {
     int nx,ny,nz;
     int nStat = 0;
 
-  static Cstring sTemp;
+  static thread_local Cstring sTemp;
   char*  pcBufIn;
 
   pcBufIn = pcBuf;

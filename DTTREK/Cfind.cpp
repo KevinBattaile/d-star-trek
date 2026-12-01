@@ -373,7 +373,7 @@ Cfind::nFind2D(Cimage& oImage,
     
     Cstring sReflnlistTmp;
     Cstring sSeqTmp;
-    static  int nImgSeq = 0;
+    static thread_local int nImgSeq = 0;
     
     
     fInc     = m_poScan->m_poRotation->fGetIncrement();
@@ -1588,10 +1588,9 @@ int Cfind::nMerge2D_OverlapReject(Creflnlist& oReflnlist,
     for(nx=0; nx < afRotMid.size(); nx++)
         anRotMidSort + nx;
     
-    g_pfCmpDoubles = &afRotMid[0];
-    
     if( anRotMidSort.size() > 0 )
-        qsort(&anRotMidSort[0], anRotMidSort.size(), sizeof(int), double_cmp_rel);
+        std::sort(&anRotMidSort[0], &anRotMidSort[0] + anRotMidSort.size(),
+                  [&afRotMid](int a, int b) { return afRotMid[a] < afRotMid[b]; });
     //////////////////////////////////////////////////////////////////////////
     
     int     nContrib = 0;

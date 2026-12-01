@@ -544,9 +544,9 @@ Crefln::vWrite(FILE* pFOut, const char *pcSelectIn)
     int nWarn  = 0;
     int nTotal = 0;
     int nPass  = 0;
-    static char a2048cTemp[2048];
-    static char a40cTemp1[40];
-    static char a40cTemp2[40];
+    static thread_local char a2048cTemp[2048];
+    static thread_local char a40cTemp1[40];
+    static thread_local char a40cTemp2[40];
     
     // If we are writing binary reflection lists, then use a sepearate routine.
     if (m_poReflnlist->m_poBinaryHeader != NULL)

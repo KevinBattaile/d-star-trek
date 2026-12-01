@@ -46,6 +46,7 @@
  */
  
 //+Include files
+#include <mutex>
 #include "Dtrek.h"
 #include "dtreksys.h"
 #include "Cimage.h"
@@ -67,10 +68,13 @@ public:
     
     bool      bFreeImage(const Cstring& strPath, bool bDelete=true);
 private:
+    void vCollectGarbageLocked();
     void vCollectGarbage();
 
     std::map<Cstring, Cimage*>    m_map_pImages;
+    std::mutex                    m_oMutex;
     
-    static CImagePool*  ms_poInstance;
+    static CImagePool*            ms_poInstance;
+    static std::mutex             ms_oInstanceMutex;
 };
 #endif // DT_IMAGE_POOL_H

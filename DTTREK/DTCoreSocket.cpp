@@ -44,75 +44,94 @@
  *
 */
 
-#include <stdio.h>
 #include "DTCoreSocket.h"
 
-using namespace pt;
+#include <arpa/inet.h>
+#include <cerrno>
+#include <cstring>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <string>
+#include <sys/socket.h>
+#include <sys/types.h>
+#include <unistd.h>
 
-// TODO : Consider removing m_bConnected state variable if it is
-//        redundant since m_hConnectionSocket == null also represents not connected
+namespace {
 
-static cset VALID_CHARS = cset("*") - cset("~00");
+std::string FormatErrno(const char* prefix, int err)
+{
+     std::string msg(prefix);
+     msg += ": ";
+     msg += std::strerror(err);
+     return msg;
+}
+
+bool SendAll(int fd, const char* data, size_t len, std::string& lastError)
+{
+     size_t totalSent = 0;
+     while (totalSent < len)
+     {
+          ssize_t n = ::send(fd, data + totalSent, len - totalSent,
+#ifdef MSG_NOSIGNAL
+                             MSG_NOSIGNAL
+#else
+                             0
+#endif
+          );
+          if (n < 0)
+          {
+               if (errno == EINTR)
+                    continue;
+               lastError = FormatErrno("send failed", errno);
+               return false;
+          }
+          if (n == 0)
+          {
+               lastError = "Connection closed while sending";
+               return false;
+          }
+          totalSent += static_cast<size_t>(n);
+     }
+     return true;
+}
+
+} // namespace
 
 CDTCoreSocket::CDTCoreSocket()
+     : m_bConnected(false),
+       m_strHostIP("127.0.0.1"),
+       m_iPort(0),
+       m_bServer(false),
+       m_nMaxPendingConnections(SOMAXCONN),
+       m_strLastError(),
+       m_nConnectionFd(-1),
+       m_nListenFd(-1)
 {
-     // initialize state variables
-     m_bServer = false;
-     m_bConnected = false;
-     m_iPort = 0;
-     m_strHostIP = "127.0.0.1";
-
-     // init socket handles
-     m_hConnectionSocket = NULL;
-     m_hListenSocket = NULL;
 }
 
 CDTCoreSocket::CDTCoreSocket(const char * hostIP, const int iPort, bool bServer)
+     : m_bConnected(false),
+       m_strHostIP(hostIP ? hostIP : "127.0.0.1"),
+       m_iPort(iPort),
+       m_bServer(bServer),
+       m_nMaxPendingConnections(SOMAXCONN),
+       m_strLastError(),
+       m_nConnectionFd(-1),
+       m_nListenFd(-1)
 {
-     // initialize state variables
-     m_bServer = bServer;
-     m_bConnected = false;
-     m_iPort = iPort;
-     m_strHostIP = hostIP;
-
-     // init socket handles
-     m_hConnectionSocket = NULL;
-     m_hListenSocket = NULL;
 }
 
 CDTCoreSocket::~CDTCoreSocket()
 {
-     // close open socket handles
-     if (m_hConnectionSocket != NULL)
+     Disconnect();
+     if (m_nListenFd >= 0)
      {
-          m_hConnectionSocket->close();
-	  delete m_hConnectionSocket;
-     }
-     if (m_hListenSocket != NULL)
-     {
-	  delete m_hListenSocket;
+          ::close(m_nListenFd);
+          m_nListenFd = -1;
      }
 }
 
-//*************************************************************************************
-// Class:      CDTCoreSocket
-// Function:   SendString
-// 
-// Parameters
-//     lpString     -  String to be sent over the stream connection
-// 
-// Returns
-//    true if successful
-//     false if failure.
-//
-//
-// Preconditions
-//   valid connection has been established
-//        
-// Postconditions
-//   data has been sent
-//        
-//*************************************************************************************
 bool CDTCoreSocket::SendString(CString str)
 {
      if (!IsConnected())
@@ -121,45 +140,25 @@ bool CDTCoreSocket::SendString(CString str)
           return false;
      }
 
-     // write data to socket
-     try
+     const char* raw = str.string();
+     const size_t len = raw ? static_cast<size_t>(str.length()) : 0;
+     std::string payload;
+     payload.reserve(len + 1);
+     if (len > 0)
+          payload.append(raw, len);
+     payload.push_back('\0');
+
+     if (!SendAll(m_nConnectionFd, payload.data(), payload.size(), m_strLastError))
      {
-          m_hConnectionSocket->put(str);
-          m_hConnectionSocket->put('\0');
-          m_hConnectionSocket->flush();
-          return true;
-     }
-     catch (estream * e)
-     {
-          m_strLastError = e->get_message();
-          delete e;
+          Disconnect();
           return false;
      }
+     return true;
 }
 
-//*************************************************************************************
-// Class:      CDTCoreSocket
-// Function:   SendSendDataBlock
-// 
-// Parameters
-//     lpData  - Data to be sent over the connection
-//     iDataSize    - size of the data to be sent
-// 
-// Returns
-//    true if successful
-//     any other if failure.
-//
-//
-// Preconditions
-//   Valid connection has been established
-//        
-// Postconditions
-//   data has been sent
-//        
-//*************************************************************************************
 bool CDTCoreSocket::SendDataBlock(const char * lpData, const int iDataSize)
 {
-     if ( ( !lpData ) || ( !iDataSize ) )
+     if ((!lpData) || (iDataSize <= 0))
           return false;
 
      if (!IsConnected())
@@ -168,40 +167,14 @@ bool CDTCoreSocket::SendDataBlock(const char * lpData, const int iDataSize)
           return false;
      }
 
-     // write data to socket
-     try
+     if (!SendAll(m_nConnectionFd, lpData, static_cast<size_t>(iDataSize), m_strLastError))
      {
-          m_hConnectionSocket->write(lpData, iDataSize);
-          m_hConnectionSocket->flush();
-          return true;
-     }
-     catch (estream * e)
-     {
-          m_strLastError = e->get_message();
-          delete e;
+          Disconnect();
           return false;
      }
+     return true;
 }
 
-//*************************************************************************************
-// Class:      CDTCoreSocket
-// Function:   ReceiveString
-// 
-// Parameters
-//        strReceivedString - reference to a CString that will receive the incomming command
-// 
-// Returns
-//    true if successful
-//     false if failure.
-//
-//
-// Preconditions
-//   No other members of this object have been called
-//        
-// Postconditions
-//   Initialization completed successfully
-//        
-//*************************************************************************************
 bool CDTCoreSocket::ReceiveString(CString& strReceivedString)
 {
      if (!IsConnected())
@@ -209,146 +182,97 @@ bool CDTCoreSocket::ReceiveString(CString& strReceivedString)
           m_strLastError = "Socket not connected";
           return false;
      }
-     
-     try
+
+     std::string buffer;
+     char ch = '\0';
+     for (;;)
      {
-          strReceivedString = m_hConnectionSocket->token(VALID_CHARS);
-          m_hConnectionSocket->get(); // skips the null terminator
-          return true;
+          ssize_t n = ::recv(m_nConnectionFd, &ch, 1, 0);
+          if (n < 0)
+          {
+               if (errno == EINTR)
+                    continue;
+               m_strLastError = FormatErrno("recv failed", errno);
+               Disconnect();
+               return false;
+          }
+          if (n == 0)
+          {
+               m_strLastError = "Connection closed by peer";
+               Disconnect();
+               return false;
+          }
+          if (ch == '\0')
+          {
+               break;
+          }
+          buffer.push_back(ch);
      }
-     catch (estream * e)
-     {
-          m_strLastError = e->get_message();
-          delete e;
-          return false;
-     }
+
+     strReceivedString = buffer.c_str();
+     return true;
 }
 
-//*************************************************************************************
-// Class:      CDTCoreSocket
-// Function:   DataAvailable
-// 
-// Parameters
-//     None
-// 
-// Returns
-//    -1 = not connected
-//      0 = Connected, no input
-//      1 = Connected, input pending (data available)
-//
-// Preconditions
-//   No other members of this object have been called
-//        
-// Postconditions
-//   Initialization completed successfully
-//        
-//*************************************************************************************
 int CDTCoreSocket::DataAvailable()
 {
      if (!IsConnected())
           return -1;
-     if (m_hConnectionSocket->waitfor(0)) 
-          return 1;
-     else
+
+     struct pollfd pfd;
+     pfd.fd = m_nConnectionFd;
+     pfd.events = POLLIN;
+     pfd.revents = 0;
+
+     int rc = ::poll(&pfd, 1, 0);
+     if (rc < 0)
+     {
+          m_strLastError = FormatErrno("poll failed", errno);
           return 0;
+     }
+     return (rc > 0 && (pfd.revents & POLLIN)) ? 1 : 0;
 }
 
-//*************************************************************************************
-// Class:      CDTCoreSocket
-// Function:   ReceiveDataBlock
-// 
-// Parameters
-//        pData          - buffer for incomming data
-//        iDataSize - sized of pData buffer
-//        BytesRead - number of bytes placed into buffer during read
-// 
-// Returns
-//    1 if successful
-//     any other if failure.
-//
-//
-// Preconditions
-//   No other members of this object have been called
-//        
-// Postconditions
-//   Initialization completed successfully
-//        
-//*************************************************************************************
 bool CDTCoreSocket::ReceiveDataBlock(char * pData, const int iMax, int& BytesRead)
 {
+     BytesRead = 0;
+     if (!pData || iMax <= 0)
+          return false;
+
      if (!IsConnected())
      {
           m_strLastError = "Socket not connected";
           return false;
      }
-     
-     try
+
+     for (;;)
      {
-          int count = m_hConnectionSocket->read(pData, iMax);
-          BytesRead = count;
+          ssize_t n = ::recv(m_nConnectionFd, pData, static_cast<size_t>(iMax), 0);
+          if (n < 0)
+          {
+               if (errno == EINTR)
+                    continue;
+               m_strLastError = FormatErrno("recv failed", errno);
+               Disconnect();
+               return false;
+          }
+          BytesRead = static_cast<int>(n);
+          if (n == 0)
+          {
+               Disconnect();
+          }
           return true;
-     }
-     catch (estream * e)
-     {
-          m_strLastError = e->get_message();
-          delete e;
-          return false;
      }
 }
 
-//*************************************************************************************
-// Class:      CDTCoreSocket
-// Function:   SetMaxPendingConnections
-// 
-// Parameters
-//        iMaxConn  - maximum number of incomming connection request that will be queued
-// 
-// Returns
-//    1 if successful
-//     any other if failure.
-//
-//
-// Preconditions
-//   No other members of this object have been called
-//        
-// Postconditions
-//   Initialization completed successfully
-//        
-//*************************************************************************************
 bool CDTCoreSocket::SetMaxPendingConnections(int iMaxConn)
 {
-     // This function no longer does anything useful but has been maintained for
-     // backwards compatibility.  The truth is that in simple client/server architectures
-     // controlling the max number of pending connections serves no purpose.  Also
-     // even if this were to default to only 1, it would have any affect on a server
-     // that wants to accept multiple client connections.  The intended use of
-     // multiple pending connections is in a high traffic network where multiple 
-     // clients are competing for a socket connection, which is not the case here.
-
-     if (m_hListenSocket == NULL)
+     if (iMaxConn > 0)
+          m_nMaxPendingConnections = iMaxConn;
+     if (m_nListenFd < 0)
           return false;
      return true;
 }
 
-//*************************************************************************************
-// Class:      CDTCoreSocket
-// Function:   AcceptClientConnection
-// 
-// Parameters
-//        iPort     - port to listen for connections on
-// 
-// Returns
-//    true if successful
-//     false if failure.
-//
-//
-// Preconditions
-//  valid connection must not exist
-//        
-// Postconditions
-//   Initialization completed successfully
-//        
-//*************************************************************************************
 bool CDTCoreSocket::AcceptClientConnection(const int iPort, const int TimeOut)
 {
      if (IsConnected())
@@ -357,214 +281,227 @@ bool CDTCoreSocket::AcceptClientConnection(const int iPort, const int TimeOut)
           return false;
      }
 
-     // create socket to use to listen for incomming connections
-     if (m_hListenSocket == NULL)
+     if (m_nListenFd < 0)
      {
           m_iPort = iPort;
           m_bServer = true;
-
-          m_hListenSocket = CreateServerSocket(iPort);
+          m_nListenFd = CreateServerSocket(iPort);
+          if (m_nListenFd < 0)
+               return false;
      }
 
-     // accept a client connection
-     ipstream * client = NULL;
-     try
-     {
-          client = new ipstream();
-          bool success = m_hListenSocket->serve(*client, -1, TimeOut);
+     struct pollfd pfd;
+     pfd.fd = m_nListenFd;
+     pfd.events = POLLIN;
+     pfd.revents = 0;
 
-          if (success) 
-          {
-               m_hConnectionSocket = client;
-               m_bConnected = true;
-          }
-          return success;
-     }
-     catch (estream * e)
+     int timeoutMs = (TimeOut < 0) ? -1 : TimeOut;
+     int rc = 0;
+     do
      {
-          m_strLastError = e->get_message();
-          delete e;
-          delete client;
+          rc = ::poll(&pfd, 1, timeoutMs);
+     } while (rc < 0 && errno == EINTR);
+
+     if (rc <= 0)
+     {
+          if (rc < 0)
+               m_strLastError = FormatErrno("poll failed on listen socket", errno);
+          else
+               m_strLastError = "Accept timed out";
           return false;
      }
+
+     int clientFd = -1;
+     do
+     {
+          clientFd = ::accept(m_nListenFd, nullptr, nullptr);
+     } while (clientFd < 0 && errno == EINTR);
+
+     if (clientFd < 0)
+     {
+          m_strLastError = FormatErrno("accept failed", errno);
+          return false;
+     }
+
+     m_nConnectionFd = clientFd;
+     m_bConnected = true;
+     return true;
 }
 
-//*************************************************************************************
-// Class:      CDTCoreSocket
-// Function:   ConnectToServer
-// 
-// Parameters
-//        iPort     - server port to connect to
-//        hostIP    - IP address or DNS name of server to connect to
-// 
-// Returns
-//    true if successful
-//     false if failure.
-//
-//
-// Preconditions
-//   socket has been initialized
-//        
-// Postconditions
-//   connection to a server established
-//        
-//*************************************************************************************
 int CDTCoreSocket::ConnectToServer(const int iPort, const char * hostIP)
 {
+     Disconnect();
+
      m_bServer = false;
-     if (hostIP)
+     if (hostIP && hostIP[0] != '\0')
      {
           m_strHostIP = hostIP;
      }
+     else
+     {
+          m_strLastError = "Host not found []";
+          return 0;
+     }
      m_iPort = iPort;
 
-     // resolve IP address
-     ipaddress addr = phostbyname(hostIP);
-     if (addr == ipnone) {
+     struct addrinfo hints;
+     std::memset(&hints, 0, sizeof(hints));
+     hints.ai_family = AF_UNSPEC;
+     hints.ai_socktype = SOCK_STREAM;
+
+     const std::string portStr = std::to_string(iPort);
+     struct addrinfo* res = nullptr;
+     int gaiErr = ::getaddrinfo(m_strHostIP.c_str(), portStr.c_str(), &hints, &res);
+     if (gaiErr != 0 || !res)
+     {
           m_strLastError = "Host not found [";
-          m_strLastError += hostIP;
-          m_strLastError += "]";
-          return false;
+          m_strLastError += m_strHostIP;
+          m_strLastError += "]: ";
+          m_strLastError += ::gai_strerror(gaiErr);
+          return 0;
      }
 
-     try 
+     int sockFd = -1;
+     int lastErr = 0;
+     for (struct addrinfo* p = res; p != nullptr; p = p->ai_next)
      {
-          // connect to server
-          ipstream * connection = new ipstream(addr, iPort);
-          connection->open();
-          // save connection info
-          m_hConnectionSocket = connection;
-          m_bConnected = true;
-          return true;
+          sockFd = ::socket(p->ai_family, p->ai_socktype, p->ai_protocol);
+          if (sockFd < 0)
+          {
+               lastErr = errno;
+               continue;
+          }
+
+          int rc = 0;
+          do
+          {
+               rc = ::connect(sockFd, p->ai_addr, p->ai_addrlen);
+          } while (rc < 0 && errno == EINTR);
+
+          if (rc == 0)
+          {
+               break;
+          }
+
+          lastErr = errno;
+          ::close(sockFd);
+          sockFd = -1;
      }
-     catch (estream * e)
+
+     ::freeaddrinfo(res);
+
+     if (sockFd < 0)
      {
-          m_strLastError = e->get_message();
-          delete e;
-          return false;
+          m_strLastError = FormatErrno("connect failed", lastErr ? lastErr : ECONNREFUSED);
+          return 0;
      }
+
+     m_nConnectionFd = sockFd;
+     m_bConnected = true;
+     return 1;
 }
 
-//*************************************************************************************
-// Class:      CDTCoreSocket
-// Function:   Disconnect
-// 
-// Parameters
-//     None
-// 
-// Returns
-//    1 if successful
-//     any other if failure.
-//
-//
-// Preconditions
-//   Valid connection exists
-//        
-// Postconditions
-//   Connected closed and socket handle freed.
-//        
-//*************************************************************************************
 void CDTCoreSocket::Disconnect()
 {
-     // if connected then initiate shutdown sequence
-     if (m_bConnected == true )
+     if (m_nConnectionFd >= 0)
      {
-          if (m_hConnectionSocket != NULL)
-          {
-               m_hConnectionSocket->close();
-               delete m_hConnectionSocket;
-               m_hConnectionSocket = NULL;
-          }
-          m_bConnected = false;
-      }
+          ::shutdown(m_nConnectionFd, SHUT_RDWR);
+          ::close(m_nConnectionFd);
+          m_nConnectionFd = -1;
+     }
+     m_bConnected = false;
 }
 
-
-//*************************************************************************************
-// Class:      CDTCoreSocket
-// Function:   Init
-// 
-// Parameters
-//        hostIP    - ip address or DNS name of server
-//        iPort     - server port number
-//        bServer - server or client
-// 
-// Returns
-//    1 if successful
-//     any other if failure.
-//
-//
-// Preconditions
-//   No other members of this object have been called
-//        
-// Postconditions
-//   Initialization completed successfully
-//        
-//*************************************************************************************
 bool CDTCoreSocket::Init(const char * hostIP, const int iPort, bool bServer)
 {
      m_bServer = bServer;
-     m_strHostIP = hostIP;
+     m_strHostIP = hostIP ? hostIP : "127.0.0.1";
      m_iPort = iPort;
 
-     if ( bServer == true )
+     if (bServer)
      {
-          // Create socket to listen for connections
-          m_hListenSocket = CreateServerSocket( m_iPort );
+          if (m_nListenFd >= 0)
+          {
+               ::close(m_nListenFd);
+               m_nListenFd = -1;
+          }
+          m_nListenFd = CreateServerSocket(m_iPort);
+          return m_nListenFd >= 0;
      }
 
      return true;
 }
 
-//*************************************************************************************
-// Class:      CDTCoreSocket
-// Function:   CreateServerSocket
-// 
-// Parameters
-//        iPort     - port number for server to listen on
-// 
-// Returns
-//    1 if successful
-//     any other if failure.
-//
-//
-// Preconditions
-//   No other members of this object have been called
-//        
-// Postconditions
-//   Initialization completed successfully
-//        
-//*************************************************************************************
-ipstmserver * CDTCoreSocket::CreateServerSocket(int iPort)
+int CDTCoreSocket::CreateServerSocket(int iPort)
 {
-     ipstmserver * server;
-     try
+     int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+     if (fd < 0)
      {
-          server = new ipstmserver();               
-          server->bindall(iPort);
-          return server;
+          m_strLastError = FormatErrno("socket failed", errno);
+          return -1;
      }
-     catch (estream * e)
+
+     int opt = 1;
+     (void)::setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+
+     struct sockaddr_in addr;
+     std::memset(&addr, 0, sizeof(addr));
+     addr.sin_family = AF_INET;
+     addr.sin_addr.s_addr = htonl(INADDR_ANY);
+     addr.sin_port = htons(static_cast<uint16_t>(iPort));
+
+     if (::bind(fd, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr)) < 0)
      {
-          m_strLastError = e->get_message();
-          delete e;
-          delete server;
-          return NULL;
+          m_strLastError = FormatErrno("bind failed", errno);
+          ::close(fd);
+          return -1;
      }
+
+     if (::listen(fd, m_nMaxPendingConnections) < 0)
+     {
+          m_strLastError = FormatErrno("listen failed", errno);
+          ::close(fd);
+          return -1;
+     }
+
+     return fd;
 }
 
-// test if socket is connected
 int CDTCoreSocket::IsConnected()
 {
-     if (m_hConnectionSocket == NULL) 
-          return false;
+     if (m_nConnectionFd < 0 || !m_bConnected)
+          return 0;
 
-     int status = m_hConnectionSocket->get_status();
-     if (status == IO_CREATED || status == IO_EOF ||
-         status == IO_CLOSING || status == IO_CLOSED) 
+     struct pollfd pfd;
+     pfd.fd = m_nConnectionFd;
+     pfd.events = POLLIN;
+     pfd.revents = 0;
+
+     int rc = ::poll(&pfd, 1, 0);
+     if (rc < 0)
      {
-          return false;
+          if (errno == EINTR)
+               return 1;
+          Disconnect();
+          return 0;
      }
 
-     return true;
+     if (pfd.revents & (POLLERR | POLLNVAL))
+     {
+          Disconnect();
+          return 0;
+     }
+
+     if (pfd.revents & (POLLIN | POLLHUP))
+     {
+          char peek = '\0';
+          ssize_t n = ::recv(m_nConnectionFd, &peek, 1, MSG_PEEK | MSG_DONTWAIT);
+          if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR))
+          {
+               Disconnect();
+               return 0;
+          }
+     }
+
+     return 1;
 }

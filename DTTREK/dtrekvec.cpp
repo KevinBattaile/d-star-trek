@@ -3847,7 +3847,7 @@ int int_cmp(const void* a,const void* b) {
 };
 
 
-float* g_pfCmpFloats = (float*)NULL;
+thread_local float* g_pfCmpFloats = (float*)NULL;
 int float_cmp_rel(const void* a,const void* b) {
     int* pna = (int*) a;
     int* pnb = (int*) b;
@@ -3858,7 +3858,7 @@ int float_cmp_rel(const void* a,const void* b) {
     else
         return -1;
 };
-double* g_pfCmpDoubles = (double*)NULL;
+thread_local double* g_pfCmpDoubles = (double*)NULL;
 int double_cmp_rel(const void* a,const void* b) {
     int* pna = (int*) a;
     int* pnb = (int*) b;
@@ -3871,7 +3871,7 @@ int double_cmp_rel(const void* a,const void* b) {
 };
 
 
-int* g_pnCmpInts = (int*)NULL;
+thread_local int* g_pnCmpInts = (int*)NULL;
 
 int int_cmp_rel(const void* a, const void* b)
 {
@@ -3921,7 +3921,7 @@ int unsigned_short_int_cmp(const void* a,const void* b)
         return -1;
 }
 
-Cstring* g_psCmpCstrings = (Cstring*)NULL;
+thread_local Cstring* g_psCmpCstrings = (Cstring*)NULL;
 
 int Cstring_cmp_rel(const void* a,const void* b) {
     int* pna = (int*) a;
@@ -3935,7 +3935,7 @@ int Cstring_cmp_rel(const void* a,const void* b) {
 };
 
 
-float g_fCmpFloatsTol;
+thread_local float g_fCmpFloatsTol;
 int float_cmp_tol(const void* a,const void* b) {
     float* pfa = (float*) a;
     float* pfb = (float*) b;
@@ -3947,7 +3947,7 @@ int float_cmp_tol(const void* a,const void* b) {
         return 0;
 };
 
-double g_fCmpDoublesTol;
+thread_local double g_fCmpDoublesTol;
 int double_cmp_tol(const void* a,const void* b) {
     double* pfa = (double*) a;
     double* pfb = (double*) b;
@@ -5335,8 +5335,8 @@ int nMultiOptimize(double& fValue,itr<double>& afParams,bool bMinimize,int nBatc
 */
 
 
-itr<int>        g_anSwapSizes;
-itr<void*>      g_apvSwapPointers;
+thread_local itr<int>        g_anSwapSizes;
+thread_local itr<void*>      g_apvSwapPointers;
 
 int qsort_swap_arrays(const void  *elem1, const void *elem2,size_t width) {
     unsigned char* pcPoint;

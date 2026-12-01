@@ -59,7 +59,7 @@ void g_vSetImageWaitTime(const double fTime)
 
 CImageWait* g_poGetImageWaitObjectPtr(DTREK_WORD wCtrl)
 {
-    static CImageWait*      s_poImageWait = NULL;
+    static thread_local CImageWait*      s_poImageWait = NULL;
 
     if( wCtrl == DTREK_IMAGE_WAIT_GET && !s_poImageWait )
         s_poImageWait = new CImageWait();

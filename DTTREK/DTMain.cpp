@@ -81,6 +81,12 @@ CDTMain::~CDTMain()
         m_poHeader = NULL;
     }
 
+    if( m_poSocket )
+    {
+        delete m_poSocket;
+        m_poSocket = NULL;
+    }
+
     vClearCommandArguments();
 }
 ///////////////////////////////////////////////////////////////////
@@ -96,6 +102,7 @@ void CDTMain::vInitialize()
 
     m_sHeaderOut = "";
     m_sReflnListOut = "";
+    m_poSocket = NULL;
 }
 ///////////////////////////////////////////////////////////////////
 void CDTMain::vCreateHeader()
@@ -727,6 +734,11 @@ void CDTMain::vPrependCommandOption(const char* ccOption)
 bool CDTMain::bOpenSocket(int nPort)
 {
     cout << "Attempting to open socket on port " << nPort << "\n";
+    if (m_poSocket)
+    {
+        delete m_poSocket;
+        m_poSocket = NULL;
+    }
     CDTCoreSocket* socket = new CDTCoreSocket();
     if (socket->ConnectToServer(nPort, "127.0.0.1"))
     {
@@ -734,6 +746,7 @@ bool CDTMain::bOpenSocket(int nPort)
         m_poSocket = socket;
         return true;
     }
+    delete socket;
     cout << "Failed to open socket.\n";
     return false;
 }
@@ -832,7 +845,7 @@ RETURNS
 */
 void freeargv(char **vector)
 {
-  register char **scan;
+  char **scan;
 
   if (vector != NULL)
   {

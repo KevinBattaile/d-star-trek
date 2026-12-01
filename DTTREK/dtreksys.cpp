@@ -182,8 +182,37 @@ Cstring sTransSymbol(const Cstring& rsStringIn)
   return (sResult);
 }
 
+#include <unordered_map>
+
+namespace {
+thread_local std::unordered_map<std::string, std::string> g_tlEnvOverrides;
+}
+
+void vSetThreadEnvOverride(const std::string& sKey, const std::string& sValue)
+{
+  g_tlEnvOverrides[sKey] = sValue;
+}
+
+void vClearThreadEnvOverride(const std::string& sKey)
+{
+  g_tlEnvOverrides.erase(sKey);
+}
+
+bool bGetThreadEnvOverride(const std::string& sKey, std::string& sValueOut)
+{
+  auto it = g_tlEnvOverrides.find(sKey);
+  if (it == g_tlEnvOverrides.end())
+    return false;
+  sValueOut = it->second;
+  return true;
+}
+
 Cstring sGetEnv(const Cstring &rsStringIn)
 {
+  std::string sOverride;
+  if (bGetThreadEnvOverride(rsStringIn.string(), sOverride))
+    return Cstring(sOverride.c_str());
+
   char *pcGetenv;
   pcGetenv = getenv(rsStringIn.string());   // Very UNIX!
   if (NULL == pcGetenv)
@@ -629,7 +658,7 @@ int nFileAppendVersion(const Cstring& rsFilename, const bool bCheckEnv)
   // This is because we randomly get shell error
 
   nStat              = 1;
-  register int i     = 0;
+  int i     = 0;
   while ( (10 > i) && (0 != nStat) )
     {
       nStat = nFileRename(rsFilename, sFilename);
@@ -726,7 +755,7 @@ Cstring sFileGetDirectory(const Cstring& rsFilename)
 
   // Look for the first /, ] or : starting from last character in the filename
 
-  register int i;
+  int i;
   for (i = sDir.length()-1; i >= 0; i--)
     {
       if (   ('/' == sDir.GetAt(i)) || (']' == sDir.GetAt(i))
@@ -765,7 +794,7 @@ Cstring sFileGetExtension(const Cstring& rsFilename)
   // Look for the FIRST . starting from last character in the filename
   // If a . is not found, return empty string
 
-  register int i;
+  int i;
   for (i = sFilename.length()-1; i >= 0; i--)
     {
       if ('.' == sFilename.GetAt(i))
@@ -786,7 +815,7 @@ Cstring sFileGetBasename(const Cstring& rsFilename)
 
   // Look for the first /, ] or : starting from last character in the filename
 
-  register int i;
+  int i;
   for (i = sDir.length()-1; i >= 0; i--)
     {
       if (   ('/' == sDir.GetAt(i)) ||  (']' == sDir.GetAt(i))
@@ -876,7 +905,7 @@ Cstring sDtrekGetPrefix(void)
   return (sGetEnv("DTREK_PREFIX"));
 }
 
-static Cstring Gs_sDtrekModuleName = "d*TREK";
+static thread_local Cstring Gs_sDtrekModuleName = "d*TREK";
 
 Cstring sDtrekGetModuleName(void)
 {
@@ -1577,7 +1606,7 @@ int nModifyCommandLine(unsigned int& nArgc,char*** pargv)
     return 0;
 };
 
-Cstring g_sCommandLine;
+thread_local Cstring g_sCommandLine;
 
 Cstring sGetCommandLine(int argc, char *argv[], const int nMaxWidth)
 {
@@ -1624,8 +1653,8 @@ Cstring sGetCommandLine(int argc, char *argv[], const int nMaxWidth)
 
 Cstring sTabFormat(Cstring& sString, int nTabCount,int nMaxWidth)
 {
-    static Cstring sBuf;
-    static Cstring sTemp;
+    thread_local Cstring sBuf;
+    thread_local Cstring sTemp;
     int nTab;
     int nWidth;
     int nLastws;
@@ -1793,7 +1822,7 @@ void vMakeBatchName(int nBatchNumber, const char* pcScanPrefix, Cstring& sBatchN
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 
-Cstring* g_psPrintfLog = NULL;
+thread_local Cstring* g_psPrintfLog = NULL;
 int lprintf(const char* pcFormat,...) {
     char pcBuf[1000];  // Hope we won't need a buffer bigger than this!
     int nStat;
@@ -2005,7 +2034,8 @@ int nTokenize(Cstring& sStringIn, std::vector<Cstring>& asTokensOut, std::vector
     Cstring sTemp;
 
     asTokensOut.clear();
-    for (pcTok = strtok(sStringIn.string(),pcToks);pcTok;pcTok = strtok(NULL,pcToks)) {
+    char* pcSave = NULL;
+    for (pcTok = strtok_r(sStringIn.string(),pcToks,&pcSave);pcTok;pcTok = strtok_r(NULL,pcToks,&pcSave)) {
         // Further refine the token.
         if (pasSymbols) {
             int nMinIndex;
@@ -2194,7 +2224,7 @@ char* dt_strncpy(char *strDest, const char *strSource, size_t count)
 ///////////////////////////////////////////////////////////////////////////////////////////
 char* dt_strtok(char *strToken, const char *strDelimit)
 {
-        static char*    strContext = NULL;
+        static thread_local char*    strContext = NULL;
                 
         return strtok_s(strToken, strDelimit, &strContext);
 }

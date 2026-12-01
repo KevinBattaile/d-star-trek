@@ -896,7 +896,7 @@ int Cdetector::nGetResolution(const float fS0[3],
     if (0)
 	{
 		FILE* pFData;
-		static int nPrintNumber = 0;
+		static thread_local int nPrintNumber = 0;
 		Cstring sPrint;
 		sPrint = "reso";
 		sPrint += nPrintNumber;

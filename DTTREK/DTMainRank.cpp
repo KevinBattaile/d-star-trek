@@ -156,77 +156,77 @@ static const char* s_pcDescriptionFormat =
         ;
 
 // RULE 1
-double fMinSpotsInResoRing_Total_Bins = 10;
-double fMinSpotsInResoRing_High_Bins = 7;
-double fMinSpotsInResoRing_Low_Bins = 0;
-double fMinSpotsInResoRing_Value = 5.0;
-double fMinSpotsInResoRing_Points = 10;
-double fMinSpotsInResoRing_Penalty_Points = 0;
+thread_local double fMinSpotsInResoRing_Total_Bins = 10;
+thread_local double fMinSpotsInResoRing_High_Bins = 7;
+thread_local double fMinSpotsInResoRing_Low_Bins = 0;
+thread_local double fMinSpotsInResoRing_Value = 5.0;
+thread_local double fMinSpotsInResoRing_Points = 10;
+thread_local double fMinSpotsInResoRing_Penalty_Points = 0;
 
 // RULE 2
-double fMinIoverSigInResoRing_Total_Bins = 10;
-double fMinIoverSigInResoRing_High_Bins = 7;
-double fMinIoverSigInResoRing_Low_Bins = 0;
-double fMinIoverSigInResoRing_SpotsCount_Value = 5.0;
-double fMinIoverSigInResoRing_Points = 20;
-double fMinIoverSigRotDevInResoRing_Points = 20;
-double fMinIoverSigInResoRing_Value = 60.0;
+thread_local double fMinIoverSigInResoRing_Total_Bins = 10;
+thread_local double fMinIoverSigInResoRing_High_Bins = 7;
+thread_local double fMinIoverSigInResoRing_Low_Bins = 0;
+thread_local double fMinIoverSigInResoRing_SpotsCount_Value = 5.0;
+thread_local double fMinIoverSigInResoRing_Points = 20;
+thread_local double fMinIoverSigRotDevInResoRing_Points = 20;
+thread_local double fMinIoverSigInResoRing_Value = 60.0;
 
 // RULE 3
-double fSharpness_Asymmetry_Points     = 10;     // peak asymmetry     
-double fSharpness_Density_Points      = 10;      // peak density
-double fSharpness_Density_Value       = 300;     // peak density value
-double fSharpness_Anisotropy_Points   = 10;      // spot anisotropy
-double fSharpness_Irregularity_Points = 100;    // spot irregularity
+thread_local double fSharpness_Asymmetry_Points     = 10;     // peak asymmetry     
+thread_local double fSharpness_Density_Points      = 10;      // peak density
+thread_local double fSharpness_Density_Value       = 300;     // peak density value
+thread_local double fSharpness_Anisotropy_Points   = 10;      // spot anisotropy
+thread_local double fSharpness_Irregularity_Points = 100;    // spot irregularity
 
 // RULE 4
-double fIceRingStrong_Value = 4.0;
-double fIceRingStrong_Points = 10;
+thread_local double fIceRingStrong_Value = 4.0;
+thread_local double fIceRingStrong_Points = 10;
 
 // RULE 5
-double fIceRingMinimum_Value = 1.0;
-double fIceRingDiffuse_Points = 5;
+thread_local double fIceRingMinimum_Value = 1.0;
+thread_local double fIceRingDiffuse_Points = 5;
 
 // RULE 6
-double fMinIndexed_Spots_Count_Value = 20.0;
-double fIndexed_Spots_Percentage_Points = 100.0;
-double fIndexed_Spots_Minimum_Percentage = 0.0;
-double fIndexed_Spots_Penalty_Points = 0.0;
+thread_local double fMinIndexed_Spots_Count_Value = 20.0;
+thread_local double fIndexed_Spots_Percentage_Points = 100.0;
+thread_local double fIndexed_Spots_Minimum_Percentage = 0.0;
+thread_local double fIndexed_Spots_Penalty_Points = 0.0;
 
 // RULE 7
-double fRMSResidualMM_Bad_Value = 0.30;
-double fRMSResidualMM_Bad_Points = 30;
+thread_local double fRMSResidualMM_Bad_Value = 0.30;
+thread_local double fRMSResidualMM_Bad_Points = 30;
 
 // RULE 8
-double fMosaicity_Bad_Value = 1.0;
-double fMosaicity_Bad_Points = 70;
+thread_local double fMosaicity_Bad_Value = 1.0;
+thread_local double fMosaicity_Bad_Points = 70;
 
 // RULE 9
-double fCount_Spots_Min_Value = 20.0;
-double fPercentage_Spots_Min_Points = 100;
-double fRefined_Spots_Minimum_Percentage = 0.0;
-double fRefined_Spots_Penalty_Points = 0.0;
+thread_local double fCount_Spots_Min_Value = 20.0;
+thread_local double fPercentage_Spots_Min_Points = 100;
+thread_local double fRefined_Spots_Minimum_Percentage = 0.0;
+thread_local double fRefined_Spots_Penalty_Points = 0.0;
                                                 
 // RULE 10
-double fMinSpotsInResoRing_AfterRefinement_Total_Bins = 10;
-double fMinSpotsInResoRing_AfterRefinement_High_Bins  = 7;
-double fMinSpotsInResoRing_AfterRefinement_Low_Bins   = 0;
-double fMinSpotsInResoRing_AfterRefinement_Value      = 5.0;
-double fMinSpotsInResoRing_AfterRefinement_Points     = 10;
-double fMinSpotsInResoRing_AfterRefinement_Penalty_Points = 0;
+thread_local double fMinSpotsInResoRing_AfterRefinement_Total_Bins = 10;
+thread_local double fMinSpotsInResoRing_AfterRefinement_High_Bins  = 7;
+thread_local double fMinSpotsInResoRing_AfterRefinement_Low_Bins   = 0;
+thread_local double fMinSpotsInResoRing_AfterRefinement_Value      = 5.0;
+thread_local double fMinSpotsInResoRing_AfterRefinement_Points     = 10;
+thread_local double fMinSpotsInResoRing_AfterRefinement_Penalty_Points = 0;
 
 // RULE 11
-double fMinIoverSigInResoRing_AfterRefinement_Total_Bins = 10;
-double fMinIoverSigInResoRing_AfterRefinement_High_Bins  = 7;
-double fMinIoverSigInResoRing_AfterRefinement_Low_Bins   = 0;
-double fMinIoverSigInResoRing_SpotsCount_AfterRefinement_Value = 5.0;
-double fMinIoverSigInResoRing_AfterRefinement_Points = 20;
-double fMinIoverSigRotDevInResoRing_AfterRefinement_Points = 20;
-double fMinIoverSigInResoRing_AfterRefinement_Value = 60.0;
+thread_local double fMinIoverSigInResoRing_AfterRefinement_Total_Bins = 10;
+thread_local double fMinIoverSigInResoRing_AfterRefinement_High_Bins  = 7;
+thread_local double fMinIoverSigInResoRing_AfterRefinement_Low_Bins   = 0;
+thread_local double fMinIoverSigInResoRing_SpotsCount_AfterRefinement_Value = 5.0;
+thread_local double fMinIoverSigInResoRing_AfterRefinement_Points = 20;
+thread_local double fMinIoverSigRotDevInResoRing_AfterRefinement_Points = 20;
+thread_local double fMinIoverSigInResoRing_AfterRefinement_Value = 60.0;
 
 // RULE 12
-double fStrategy_Points = 10;
-double fStrategy_Value  = 360;
+thread_local double fStrategy_Points = 10;
+thread_local double fStrategy_Value  = 360;
 
 static void vInitializeRankingParameters()
 {
@@ -340,7 +340,7 @@ enum eRankingRules
 // Attention! Changing array apfParamValues may require changing 
 // "-param" commands, constructed in the CDTMainRanker class.
 
-double* apfParamValues[SIZE_OF_PARAMS_ARRAY] =
+thread_local double* apfParamValues[SIZE_OF_PARAMS_ARRAY] =
 {
     &fMinSpotsInResoRing_Total_Bins,                          // 1
     &fMinSpotsInResoRing_High_Bins,                           // 2
@@ -415,6 +415,8 @@ CDTMainRank::CDTMainRank()
 
     m_strActiveRuleSubpoints = "";
     m_strSampleNameForReport = "";
+    m_bQuietOutput = false;
+    m_bWriteRankHeaderFile = true;
 }
 
 int CDTMainRank::nExecute(unsigned int argc, char* argv[])
@@ -552,258 +554,7 @@ int CDTMainRank::nExecute(unsigned int argc, char* argv[])
 
     if (bRank)
     {
-        Cstring     sRankKeywordsFromDtRefine("DTREFINE_RANK_NAMES");
-        Cstring     sTemp("");
-        m_bRefineRankingInfoMustBeInHeader = 0 == m_poHeader->nGetValue(sRankKeywordsFromDtRefine, &sTemp);
-        
-        ////////////////////////////////////////////
-        vPrintDtRankDescription();
-        //cout << flush;
-        vRankToHeader(DTREK_RANK_START);
-        vRankToOutput(-1, NULL, 0, 0, DTREK_RANK_START);
-        ////////////////////////////////////////////
-
-        Ccrystal        oCrystal(*m_poHeader);
-        int             nNewPoints = 0;
-        double          f0 = 0.0;
-        double          f2 = 0.0;
-        char            pcTitle[100];           
-        
-	    
-        Cstring             sFind = "dtfind";
-        vRankResolutionShellInfo(sFind,
-                                 (int)fMinSpotsInResoRing_Total_Bins,                      
-                                 (int)fMinSpotsInResoRing_High_Bins,   
-                                 (int)fMinSpotsInResoRing_Low_Bins,
-
-                                 (int)fMinSpotsInResoRing_Value,
-                                 (int)fMinSpotsInResoRing_Points,
-                                 (int)fMinIoverSigInResoRing_SpotsCount_Value,
-                                 (int)fMinIoverSigInResoRing_Points,
-                                 (int)fMinIoverSigRotDevInResoRing_Points,
-                                 fMinIoverSigInResoRing_Value,
-                                 (int)fMinSpotsInResoRing_Penalty_Points);
-      
-        /////////////////////////////////////////////////////////////////////////////////////////////////////////
-        
-        vRankPeakSharpness();
-
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////
-        // Rank ice ring info. dtrefine results have preference
-        m_nActiveRulePoints = 0;
-        m_nActiveRuleNumber++;
-
-        Cstring       strDTREKModulePrefix = m_bRefineRankingInfoMustBeInHeader ? "DTREFINE_RANK" : "DTFIND_RANK";
-
-        nx = -1;
-        while ( 0 == m_poHeader->nGetValueDictionary(strDTREKModulePrefix, "RESO_RING_MID_RESO_*", f0, ++nx) )
-        {
-            if ( 0 == m_poHeader->nGetValueDictionary(strDTREKModulePrefix,"RESO_RING_PERCENT_*",f2,nx) )
-            {
-                if( f2 > fIceRingMinimum_Value )
-                {
-                    if( f2 < fIceRingStrong_Value ) // diffuse ring - skip
-                        continue;
-
-                    sprintf(pcTitle,"Penalty for %s ring (%.2lf%%) near resln. %.3lf", "strong",f2,f0);
-
-                    nNewPoints = -(int)fIceRingStrong_Points;
-                    vRankToOutput((int)enStrongIceRings, pcTitle, nNewPoints, -(int)fIceRingStrong_Points);
-                    m_nActiveRulePoints += nNewPoints;
-                }
-            }
-        }
-        
-        vRankToHeader();
-      
-        ///////////////////////////////////////
-        m_nActiveRulePoints = 0;
-        m_nActiveRuleNumber++;
-
-        nx = -1;
-        while ( 0 == m_poHeader->nGetValueDictionary(strDTREKModulePrefix, "RESO_RING_MID_RESO_*", f0, ++nx) )
-        {
-            if ( 0 == m_poHeader->nGetValueDictionary(strDTREKModulePrefix,"RESO_RING_PERCENT_*",f2,nx) )
-            {
-                if( f2 > fIceRingMinimum_Value )
-                {
-                    if( f2 > fIceRingStrong_Value ) // strong ring - skip
-                        continue;
-
-                    sprintf(pcTitle,"Penalty for %s ring (%.2lf%%) near resln. %.3lf","diffuse",f2,f0);
-
-                    nNewPoints = -(int)fIceRingDiffuse_Points;
-                    vRankToOutput((int)enDiffuseIceRings, pcTitle, nNewPoints, -(int)fIceRingDiffuse_Points);
-                    m_nActiveRulePoints += nNewPoints;
-                }
-            }
-       }
-        
-        vRankToHeader();
-        /////////////////////////////////////
-
-        /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        // Rank indexing results
-        m_nActiveRulePoints = 0;
-        m_nActiveRuleNumber++;
-        
-        bool    bApplyPenaltyForBadIndexingResults = (fMinIndexed_Spots_Count_Value     > 0.0 &&
-                                                      fIndexed_Spots_Minimum_Percentage > 0.0 &&
-                                                      fIndexed_Spots_Penalty_Points     > 0.0);
-
-        double  afTemp[2] = {0.0,0.0};
-        if ( 0 == m_poHeader->nGetValue(Cstring("DTINDEX_RANK_USED_REFLECTIONS"), 2 , afTemp) )
-        {
-            if( afTemp[0] > 0.0 && afTemp[1] >= fMinIndexed_Spots_Count_Value )
-            {
-                f0 = afTemp[1] / afTemp[0];  
-                
-                nNewPoints = (int)(f0 * fIndexed_Spots_Percentage_Points);
-        
-                sprintf(pcTitle, "Indexed %.0f%% of all reflections used in indexing", 
-                                 f0 * 100.0);
-                vRankToOutput((int)enSpotsIndexed, pcTitle, nNewPoints, (int)fIndexed_Spots_Percentage_Points);
-                m_nActiveRulePoints += nNewPoints;
-            }
-            else if( bApplyPenaltyForBadIndexingResults )
-            {
-                nNewPoints = -(int)fIndexed_Spots_Penalty_Points;
-                sprintf(pcTitle, "Unacceptable number and/or percentage of indexed reflections");
-                vRankToOutput((int)enSpotsIndexed, pcTitle, nNewPoints, -(int)fIndexed_Spots_Penalty_Points);
-                m_nActiveRulePoints += nNewPoints;
-             }
-        }
-        else if( bApplyPenaltyForBadIndexingResults ) // indexing results not found
-        {
-            nNewPoints = -(int)fIndexed_Spots_Penalty_Points;
-            sprintf(pcTitle, "Unacceptable number and/or percentage of indexed reflections");
-            vRankToOutput((int)enSpotsIndexed, pcTitle, nNewPoints, -(int)fIndexed_Spots_Penalty_Points);
-            m_nActiveRulePoints += nNewPoints;
-        }
-        
-        vRankToHeader();
-        /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-        // Rank RMS residual results
-        m_nActiveRulePoints = 0;
-        m_nActiveRuleNumber++;
-
-        if ( 0 == m_poHeader->nGetValue(D_K_DtrefineRmsMm, 1, &f0) )
-        {
-            if (f0 == 0.0)
-                f0 = 100.0;
-        } 
-        else 
-        {
-            f0 = 100.0;
-        }
-
-        if( f0 > fRMSResidualMM_Bad_Value )
-        {
-            nNewPoints = -(int)(fRMSResidualMM_Bad_Points * fRMSResidualMM_Bad_Value);
-            sprintf(pcTitle,"Penalty for RMS residual > %.2lf (or no refinement)", fRMSResidualMM_Bad_Value);
-        } 
-        else  
-        {
-            nNewPoints = -(int)(fRMSResidualMM_Bad_Points * f0);
-            sprintf(pcTitle,"Penalty for RMS residual value of %.3lf",f0);
-        }
-
-        vRankToOutput((int)enRMS, pcTitle, nNewPoints, -(int)(fRMSResidualMM_Bad_Points * fRMSResidualMM_Bad_Value));
-        m_nActiveRulePoints += nNewPoints;
-        vRankToHeader();
-        ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        
-        ///////////////////////////////////////////
-        // Rank mosaicity results
-        m_nActiveRulePoints = 0;
-        m_nActiveRuleNumber++;
-
-        if (oCrystal.bIsAvailable())
-        {
-            f0 = oCrystal.fGetMosaicity();
-        } 
-        else
-            f0 = 100.0;
-
-        if( f0 > fMosaicity_Bad_Value )
-        {
-            nNewPoints = -(int)(fMosaicity_Bad_Points * fMosaicity_Bad_Value);
-            sprintf(pcTitle,"Penalty for Mosaicity > %.2f (or no refinement)", fMosaicity_Bad_Value);
-        } 
-        else  
-        {
-            nNewPoints = -(int)(fMosaicity_Bad_Points * f0);
-            sprintf(pcTitle,"Penalty for Mosaicity value of %.2f", f0);
-        }
-        
-        vRankToOutput((int)enMosaicity, pcTitle, nNewPoints, -(int)(fMosaicity_Bad_Points * fMosaicity_Bad_Value));
-        m_nActiveRulePoints += nNewPoints;
-        vRankToHeader();
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-        m_nActiveRulePoints = 0;
-        m_nActiveRuleNumber++;
-
-        bool    bApplyPenaltyForBadRefinementResults = (fCount_Spots_Min_Value            > 0.0 &&
-                                                        fRefined_Spots_Minimum_Percentage > 0.0 &&
-                                                        fRefined_Spots_Penalty_Points     > 0.0);
-
-        double      afRefineReflectionNumbers[7] = {0.0};
-        if( 0 == m_poHeader->nGetValue(D_K_DtrefineReflectionNumbers, 7, afRefineReflectionNumbers) )
-        {
-            if( afRefineReflectionNumbers[0] > 0.0 && afRefineReflectionNumbers[1] >= fCount_Spots_Min_Value )
-            {
-                f0 = afRefineReflectionNumbers[1] / afRefineReflectionNumbers[0];  
-                
-                nNewPoints = (int)(f0 * fPercentage_Spots_Min_Points);
-            
-                sprintf(pcTitle, "Refined %.0f%% of all reflections used in refinement", 
-                                  f0 * 100.0);
-                
-                vRankToOutput((int)enSpotsRefined, pcTitle, nNewPoints, (int)fPercentage_Spots_Min_Points);
-                m_nActiveRulePoints += nNewPoints;
-            }
-            else if( bApplyPenaltyForBadIndexingResults )
-            {
-                nNewPoints = -(int)fRefined_Spots_Penalty_Points;
-                sprintf(pcTitle, "Unacceptable number and/or percentage of refined reflections");
-                vRankToOutput((int)enSpotsRefined, pcTitle, nNewPoints, -(int)fRefined_Spots_Penalty_Points);
-                m_nActiveRulePoints += nNewPoints;
-             }
-        }
-        else if( bApplyPenaltyForBadIndexingResults ) // refinement results not found
-        {
-            nNewPoints = -(int)fRefined_Spots_Penalty_Points;
-            
-            sprintf(pcTitle, "Unacceptable number and/or percentage of refined reflections");
-            
-            vRankToOutput((int)enSpotsRefined, pcTitle, nNewPoints, -(int)fRefined_Spots_Penalty_Points);
-            m_nActiveRulePoints += nNewPoints;
-        }
-
-        vRankToHeader();
-
-	    Cstring         sRefine = "dtrefine";
-        vRankResolutionShellInfo(sRefine,
-                                 (int)fMinSpotsInResoRing_AfterRefinement_Total_Bins,                      
-                                 (int)fMinSpotsInResoRing_AfterRefinement_High_Bins,   
-                                 (int)fMinSpotsInResoRing_AfterRefinement_Low_Bins,
-
-                                 (int)fMinSpotsInResoRing_AfterRefinement_Value,
-                                 (int)fMinSpotsInResoRing_AfterRefinement_Points,
-                                 (int)fMinIoverSigInResoRing_SpotsCount_AfterRefinement_Value,
-                                 (int)fMinIoverSigInResoRing_AfterRefinement_Points,
-                                 (int)fMinIoverSigRotDevInResoRing_AfterRefinement_Points,
-                                 fMinIoverSigInResoRing_AfterRefinement_Value,
-                                 (int)fMinSpotsInResoRing_AfterRefinement_Penalty_Points);
-
-        
-        vRankStrategyResults();
-        ////////////////////////////////////////////////////////////////////////////////////////////////////////
-        vRankToOutput(-1, NULL, 0, 0, DTREK_RANK_TALLY);
-        vRankToHeader(DTREK_RANK_TALLY);
+        vExecuteRankingRules();
     }
         
 
@@ -854,8 +605,8 @@ int CDTMainRank::nExecute(unsigned int argc, char* argv[])
             {
               for (nx = 0; nx < asTables.size(); nx++)
                 anSort + nx;
-              g_pnCmpInts = &anRank[0];
-              qsort((void*) &anSort[0],asTables.size(),sizeof(int),int_cmp_rel);
+              std::sort(&anSort[0], &anSort[0] + asTables.size(),
+                        [&anRank](int a, int b) { return anRank[a] < anRank[b]; });
               if (!bSortReverse)
                 {
                   for (nx = 0; nx < anSort.size()/2;nx++)
@@ -892,6 +643,321 @@ int CDTMainRank::nExecute(unsigned int argc, char* argv[])
   nFreeCommandLine();
   
   return 0;
+}
+
+void CDTMainRank::vExecuteRankingRules()
+{
+    if (!m_poHeader)
+        return;
+
+    m_nCumulativePointCount = 0;
+    m_nActiveRuleNumber = 0;
+    m_nActiveRulePoints = 0;
+    m_strActiveRuleSubpoints = "";
+
+    Cstring     sRankKeywordsFromDtRefine("DTREFINE_RANK_NAMES");
+    Cstring     sTemp("");
+    m_bRefineRankingInfoMustBeInHeader = 0 == m_poHeader->nGetValue(sRankKeywordsFromDtRefine, &sTemp);
+    
+    ////////////////////////////////////////////
+    if (!m_bQuietOutput)
+        vPrintDtRankDescription();
+    vRankToHeader(DTREK_RANK_START);
+    vRankToOutput(-1, NULL, 0, 0, DTREK_RANK_START);
+    ////////////////////////////////////////////
+
+    Ccrystal        oCrystal(*m_poHeader);
+    int             nNewPoints = 0;
+    double          f0 = 0.0;
+    double          f2 = 0.0;
+    char            pcTitle[100];           
+    int             nx = 0;
+
+    Cstring             sFind = "dtfind";
+    vRankResolutionShellInfo(sFind,
+                             (int)fMinSpotsInResoRing_Total_Bins,                      
+                             (int)fMinSpotsInResoRing_High_Bins,   
+                             (int)fMinSpotsInResoRing_Low_Bins,
+
+                             (int)fMinSpotsInResoRing_Value,
+                             (int)fMinSpotsInResoRing_Points,
+                             (int)fMinIoverSigInResoRing_SpotsCount_Value,
+                             (int)fMinIoverSigInResoRing_Points,
+                             (int)fMinIoverSigRotDevInResoRing_Points,
+                             fMinIoverSigInResoRing_Value,
+                             (int)fMinSpotsInResoRing_Penalty_Points);
+  
+    /////////////////////////////////////////////////////////////////////////////////////////////////////////
+    
+    vRankPeakSharpness();
+
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // Rank ice ring info. dtrefine results have preference
+    m_nActiveRulePoints = 0;
+    m_nActiveRuleNumber++;
+
+    Cstring       strDTREKModulePrefix = m_bRefineRankingInfoMustBeInHeader ? "DTREFINE_RANK" : "DTFIND_RANK";
+
+    nx = -1;
+    while ( 0 == m_poHeader->nGetValueDictionary(strDTREKModulePrefix, "RESO_RING_MID_RESO_*", f0, ++nx) )
+    {
+        if ( 0 == m_poHeader->nGetValueDictionary(strDTREKModulePrefix,"RESO_RING_PERCENT_*",f2,nx) )
+        {
+            if( f2 > fIceRingMinimum_Value )
+            {
+                if( f2 < fIceRingStrong_Value ) // diffuse ring - skip
+                    continue;
+
+                sprintf(pcTitle,"Penalty for %s ring (%.2lf%%) near resln. %.3lf", "strong",f2,f0);
+
+                nNewPoints = -(int)fIceRingStrong_Points;
+                vRankToOutput((int)enStrongIceRings, pcTitle, nNewPoints, -(int)fIceRingStrong_Points);
+                m_nActiveRulePoints += nNewPoints;
+            }
+        }
+    }
+    
+    vRankToHeader();
+  
+    ///////////////////////////////////////
+    m_nActiveRulePoints = 0;
+    m_nActiveRuleNumber++;
+
+    nx = -1;
+    while ( 0 == m_poHeader->nGetValueDictionary(strDTREKModulePrefix, "RESO_RING_MID_RESO_*", f0, ++nx) )
+    {
+        if ( 0 == m_poHeader->nGetValueDictionary(strDTREKModulePrefix,"RESO_RING_PERCENT_*",f2,nx) )
+        {
+            if( f2 > fIceRingMinimum_Value )
+            {
+                if( f2 > fIceRingStrong_Value ) // strong ring - skip
+                    continue;
+
+                sprintf(pcTitle,"Penalty for %s ring (%.2lf%%) near resln. %.3lf","diffuse",f2,f0);
+
+                nNewPoints = -(int)fIceRingDiffuse_Points;
+                vRankToOutput((int)enDiffuseIceRings, pcTitle, nNewPoints, -(int)fIceRingDiffuse_Points);
+                m_nActiveRulePoints += nNewPoints;
+            }
+        }
+    }
+    
+    vRankToHeader();
+    /////////////////////////////////////
+
+    /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    // Rank indexing results
+    m_nActiveRulePoints = 0;
+    m_nActiveRuleNumber++;
+    
+    bool    bApplyPenaltyForBadIndexingResults = (fMinIndexed_Spots_Count_Value     > 0.0 &&
+                                                  fIndexed_Spots_Minimum_Percentage > 0.0 &&
+                                                  fIndexed_Spots_Penalty_Points     > 0.0);
+
+    double  afTemp[2] = {0.0,0.0};
+    if ( 0 == m_poHeader->nGetValue(Cstring("DTINDEX_RANK_USED_REFLECTIONS"), 2 , afTemp) )
+    {
+        if( afTemp[0] > 0.0 && afTemp[1] >= fMinIndexed_Spots_Count_Value )
+        {
+            f0 = afTemp[1] / afTemp[0];  
+            
+            nNewPoints = (int)(f0 * fIndexed_Spots_Percentage_Points);
+    
+            sprintf(pcTitle, "Indexed %.0f%% of all reflections used in indexing", 
+                             f0 * 100.0);
+            vRankToOutput((int)enSpotsIndexed, pcTitle, nNewPoints, (int)fIndexed_Spots_Percentage_Points);
+            m_nActiveRulePoints += nNewPoints;
+        }
+        else if( bApplyPenaltyForBadIndexingResults )
+        {
+            nNewPoints = -(int)fIndexed_Spots_Penalty_Points;
+            sprintf(pcTitle, "Unacceptable number and/or percentage of indexed reflections");
+            vRankToOutput((int)enSpotsIndexed, pcTitle, nNewPoints, -(int)fIndexed_Spots_Penalty_Points);
+            m_nActiveRulePoints += nNewPoints;
+         }
+    }
+    else if( bApplyPenaltyForBadIndexingResults ) // indexing results not found
+    {
+        nNewPoints = -(int)fIndexed_Spots_Penalty_Points;
+        sprintf(pcTitle, "Unacceptable number and/or percentage of indexed reflections");
+        vRankToOutput((int)enSpotsIndexed, pcTitle, nNewPoints, -(int)fIndexed_Spots_Penalty_Points);
+        m_nActiveRulePoints += nNewPoints;
+    }
+    
+    vRankToHeader();
+    /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    // Rank RMS residual results
+    m_nActiveRulePoints = 0;
+    m_nActiveRuleNumber++;
+
+    if ( 0 == m_poHeader->nGetValue(D_K_DtrefineRmsMm, 1, &f0) )
+    {
+        if (f0 == 0.0)
+            f0 = 100.0;
+    } 
+    else 
+    {
+        f0 = 100.0;
+    }
+
+    if( f0 > fRMSResidualMM_Bad_Value )
+    {
+        nNewPoints = -(int)(fRMSResidualMM_Bad_Points * fRMSResidualMM_Bad_Value);
+        sprintf(pcTitle,"Penalty for RMS residual > %.2lf (or no refinement)", fRMSResidualMM_Bad_Value);
+    } 
+    else  
+    {
+        nNewPoints = -(int)(fRMSResidualMM_Bad_Points * f0);
+        sprintf(pcTitle,"Penalty for RMS residual value of %.3lf",f0);
+    }
+
+    vRankToOutput((int)enRMS, pcTitle, nNewPoints, -(int)(fRMSResidualMM_Bad_Points * fRMSResidualMM_Bad_Value));
+    m_nActiveRulePoints += nNewPoints;
+    vRankToHeader();
+    ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    
+    ///////////////////////////////////////////
+    // Rank mosaicity results
+    m_nActiveRulePoints = 0;
+    m_nActiveRuleNumber++;
+
+    if (oCrystal.bIsAvailable())
+    {
+        f0 = oCrystal.fGetMosaicity();
+    } 
+    else
+        f0 = 100.0;
+
+    if( f0 > fMosaicity_Bad_Value )
+    {
+        nNewPoints = -(int)(fMosaicity_Bad_Points * fMosaicity_Bad_Value);
+        sprintf(pcTitle,"Penalty for Mosaicity > %.2f (or no refinement)", fMosaicity_Bad_Value);
+    } 
+    else  
+    {
+        nNewPoints = -(int)(fMosaicity_Bad_Points * f0);
+        sprintf(pcTitle,"Penalty for Mosaicity value of %.2f", f0);
+    }
+    
+    vRankToOutput((int)enMosaicity, pcTitle, nNewPoints, -(int)(fMosaicity_Bad_Points * fMosaicity_Bad_Value));
+    m_nActiveRulePoints += nNewPoints;
+    vRankToHeader();
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+    m_nActiveRulePoints = 0;
+    m_nActiveRuleNumber++;
+
+    bool    bApplyPenaltyForBadRefinementResults = (fCount_Spots_Min_Value            > 0.0 &&
+                                                    fRefined_Spots_Minimum_Percentage > 0.0 &&
+                                                    fRefined_Spots_Penalty_Points     > 0.0);
+
+    double      afRefineReflectionNumbers[7] = {0.0};
+    if( 0 == m_poHeader->nGetValue(D_K_DtrefineReflectionNumbers, 7, afRefineReflectionNumbers) )
+    {
+        if( afRefineReflectionNumbers[0] > 0.0 && afRefineReflectionNumbers[1] >= fCount_Spots_Min_Value )
+        {
+            f0 = afRefineReflectionNumbers[1] / afRefineReflectionNumbers[0];  
+            
+            nNewPoints = (int)(f0 * fPercentage_Spots_Min_Points);
+        
+            sprintf(pcTitle, "Refined %.0f%% of all reflections used in refinement", 
+                              f0 * 100.0);
+            
+            vRankToOutput((int)enSpotsRefined, pcTitle, nNewPoints, (int)fPercentage_Spots_Min_Points);
+            m_nActiveRulePoints += nNewPoints;
+        }
+        else if( bApplyPenaltyForBadIndexingResults )
+        {
+            nNewPoints = -(int)fRefined_Spots_Penalty_Points;
+            sprintf(pcTitle, "Unacceptable number and/or percentage of refined reflections");
+            vRankToOutput((int)enSpotsRefined, pcTitle, nNewPoints, -(int)fRefined_Spots_Penalty_Points);
+            m_nActiveRulePoints += nNewPoints;
+         }
+    }
+    else if( bApplyPenaltyForBadIndexingResults ) // refinement results not found
+    {
+        nNewPoints = -(int)fRefined_Spots_Penalty_Points;
+        
+        sprintf(pcTitle, "Unacceptable number and/or percentage of refined reflections");
+        
+        vRankToOutput((int)enSpotsRefined, pcTitle, nNewPoints, -(int)fRefined_Spots_Penalty_Points);
+        m_nActiveRulePoints += nNewPoints;
+    }
+
+    vRankToHeader();
+
+    Cstring         sRefine = "dtrefine";
+    vRankResolutionShellInfo(sRefine,
+                             (int)fMinSpotsInResoRing_AfterRefinement_Total_Bins,                      
+                             (int)fMinSpotsInResoRing_AfterRefinement_High_Bins,   
+                             (int)fMinSpotsInResoRing_AfterRefinement_Low_Bins,
+
+                             (int)fMinSpotsInResoRing_AfterRefinement_Value,
+                             (int)fMinSpotsInResoRing_AfterRefinement_Points,
+                             (int)fMinIoverSigInResoRing_SpotsCount_AfterRefinement_Value,
+                             (int)fMinIoverSigInResoRing_AfterRefinement_Points,
+                             (int)fMinIoverSigRotDevInResoRing_AfterRefinement_Points,
+                             fMinIoverSigInResoRing_AfterRefinement_Value,
+                             (int)fMinSpotsInResoRing_AfterRefinement_Penalty_Points);
+
+    
+    vRankStrategyResults();
+    ////////////////////////////////////////////////////////////////////////////////////////////////////////
+    vRankToOutput(-1, NULL, 0, 0, DTREK_RANK_TALLY);
+    vRankToHeader(DTREK_RANK_TALLY);
+}
+
+int CDTMainRank::nRankHeaderInMemory(Cimage_header& oHeader,
+                                     const std::vector<std::string>& vsExtraArgs,
+                                     bool bQuiet,
+                                     bool bWriteHeaderFile)
+{
+    vInitializeRankingParameters();
+    nFreeCommandLine();
+
+    m_bQuietOutput = bQuiet;
+    m_bWriteRankHeaderFile = bWriteHeaderFile;
+
+    // Parse any optional "-param <rule> <param> <value>" overrides directly (quiet & thread-safe)
+    for (size_t i = 0; i + 3 < vsExtraArgs.size(); )
+    {
+        if (vsExtraArgs[i] == "-param")
+        {
+            int nRule = atoi(vsExtraArgs[i + 1].c_str());
+            int nParam = atoi(vsExtraArgs[i + 2].c_str());
+            double dVal = atof(vsExtraArgs[i + 3].c_str());
+            int ny = 0;
+            for (ny = 0; (apnParamRules[ny] != 0) && (apnParamRules[ny] != nRule); ny++);
+            if (apnParamRules[ny] != 0)
+            {
+                for (int nz = 1; (apnParamRules[ny] != 0) && (nz != nParam); ny++, nz++);
+            }
+            if (apnParamRules[ny] != 0)
+            {
+                *apfParamValues[ny] = dVal;
+            }
+            i += 4;
+        }
+        else
+        {
+            ++i;
+        }
+    }
+
+    if (!m_poHeader)
+        vCreateHeader();
+    m_poHeader->nCopyMask(oHeader, (Cstring)"*");
+
+    vExecuteRankingRules();
+
+    // Copy updated DTRANK_RANK_* keys back to caller's header
+    oHeader.nCopyMask(*m_poHeader, (Cstring)"DTRANK_*");
+
+    m_bQuietOutput = false;
+    m_bWriteRankHeaderFile = true;
+    return 0;
 }
 
 void CDTMainRank::vError(const int nErrorNum, const Cstring& sMessage)
@@ -1098,7 +1164,7 @@ void CDTMainRank::vRankResolutionShellInfo(Cstring& strDTREKModuleName,
     {
         if( astResoShellInfo[nx].m_nReflnCount >= nMinAcceptableReflnCountPerShell )
         {
-           sprintf(pcTitle,"%s >=%d reflns in HRS #%d (%.2f-%.2f)Å",
+           sprintf(pcTitle,"%s >=%d reflns in HRS #%d (%.2f-%.2f)Ã…",
                            sDTREKModuleReference.string(),
                            nMinAcceptableReflnCountPerShell,
                            nx+1, 
@@ -1113,7 +1179,7 @@ void CDTMainRank::vRankResolutionShellInfo(Cstring& strDTREKModuleName,
     // Do the highest shell penalty
     if( nPointsPenaltyMaxReso > 0 && astResoShellInfo[nTotalBins-1].m_nReflnCount < nMinAcceptableReflnCountPerShell )
     {
-        sprintf(pcTitle,"%s <%d reflns in HRS #%d (%.2f-%.2f)Å",
+        sprintf(pcTitle,"%s <%d reflns in HRS #%d (%.2f-%.2f)Ã…",
                        sDTREKModuleReference.string(),
                        nMinAcceptableReflnCountPerShell,
                        nTotalBins, 
@@ -1129,7 +1195,7 @@ void CDTMainRank::vRankResolutionShellInfo(Cstring& strDTREKModuleName,
     {
         if( astResoShellInfo[nx].m_nReflnCount >= nMinAcceptableReflnCountPerShell )
         {
-           sprintf(pcTitle,"%s >=%d reflns in LRS #%d (%.2f-%.2f)Å",
+           sprintf(pcTitle,"%s >=%d reflns in LRS #%d (%.2f-%.2f)Ã…",
                            sDTREKModuleReference.string(),
                            nMinAcceptableReflnCountPerShell,
                            nx+1, 
@@ -1180,7 +1246,7 @@ void CDTMainRank::vRankResolutionShellInfo(Cstring& strDTREKModuleName,
             nNewPoints = 0;
 
         if( bRankAnisotropy )  // print I/Sigma's with e.s.d's in brackets
-            sprintf(pcTitle,"%s I/S=%.1f(%.1f) in HRS #%d (%.2f-%.2f)Å",
+            sprintf(pcTitle,"%s I/S=%.1f(%.1f) in HRS #%d (%.2f-%.2f)Ã…",
                             sDTREKModuleReference.string(),
                             astResoShellInfo[nx].m_dIOverSig,
                             astResoShellInfo[nx].m_dIOverSigDev,
@@ -1188,7 +1254,7 @@ void CDTMainRank::vRankResolutionShellInfo(Cstring& strDTREKModuleName,
                             astResoShellInfo[nx].m_dResoStart_A, 
                             astResoShellInfo[nx].m_dResoEnd_A);
         else
-            sprintf(pcTitle,"%s I/S=%.1f in HRS #%d (%.2f-%.2f)Å",
+            sprintf(pcTitle,"%s I/S=%.1f in HRS #%d (%.2f-%.2f)Ã…",
                             sDTREKModuleReference.string(),
                             astResoShellInfo[nx].m_dIOverSig,
                             nx+1,
@@ -1218,7 +1284,7 @@ void CDTMainRank::vRankResolutionShellInfo(Cstring& strDTREKModuleName,
             nNewPoints = 0;
 
         if( bRankAnisotropy )  // print I/Sigma's with e.s.d's in brackets
-            sprintf(pcTitle,"%s I/S=%.1f(%.1f) in LRS #%d (%.2f-%.2f)Å",
+            sprintf(pcTitle,"%s I/S=%.1f(%.1f) in LRS #%d (%.2f-%.2f)Ã…",
                             sDTREKModuleReference.string(),
                             astResoShellInfo[nx].m_dIOverSig,
                             astResoShellInfo[nx].m_dIOverSigDev,
@@ -1226,7 +1292,7 @@ void CDTMainRank::vRankResolutionShellInfo(Cstring& strDTREKModuleName,
                             astResoShellInfo[nx].m_dResoStart_A, 
                             astResoShellInfo[nx].m_dResoEnd_A);
         else
-            sprintf(pcTitle,"%s I/S=%.1f in LRS #%d (%.2f-%.2f)Å",
+            sprintf(pcTitle,"%s I/S=%.1f in LRS #%d (%.2f-%.2f)Ã…",
                             sDTREKModuleReference.string(),
                             astResoShellInfo[nx].m_dIOverSig,
                             nx+1,
@@ -1450,27 +1516,34 @@ void CDTMainRank::vRankToOutput(int nRuleNumber,
 {   
     if( wCtrl == DTREK_RANK_START )
     {
-        printf("--------------------------------------------------------------------------------\n");
-        printf("Rule %-57s Pts Cumul    Max\n","Category");
-        printf("--------------------------------------------------------------------------------\n");
+        if (!m_bQuietOutput)
+        {
+            printf("--------------------------------------------------------------------------------\n");
+            printf("Rule %-57s Pts Cumul    Max\n","Category");
+            printf("--------------------------------------------------------------------------------\n");
+        }
 
         return;
     }
     else if( wCtrl == DTREK_RANK_TALLY )
     {
-        Cstring     strTemp("Cumulative for ");
-        strTemp += m_strSampleNameForReport;
-        
-        printf("--------------------------------------------------------------------------------\n");
-        printf("     %-57s %3s %5d\n",strTemp.string(),"",m_nCumulativePointCount);
-        printf("\n\n\n");
+        if (!m_bQuietOutput)
+        {
+            Cstring     strTemp("Cumulative for ");
+            strTemp += m_strSampleNameForReport;
+            
+            printf("--------------------------------------------------------------------------------\n");
+            printf("     %-57s %3s %5d\n",strTemp.string(),"",m_nCumulativePointCount);
+            printf("\n\n\n");
+        }
         
         return;
     }
     
     /////////////////////////////////////////////////////////////////////////////////////////////////////
     m_nCumulativePointCount += nRulePoints;
-    printf(" %2d  %-57s%4d %5d %6d\n", nRuleNumber, pcDescription, nRulePoints, m_nCumulativePointCount, nRuleMaxPoints);
+    if (!m_bQuietOutput)
+        printf(" %2d  %-57s%4d %5d %6d\n", nRuleNumber, pcDescription, nRulePoints, m_nCumulativePointCount, nRuleMaxPoints);
     /////////////////////////////////////////////////////////////////////////////////////////////////////
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1486,7 +1559,8 @@ void CDTMainRank::vRankToHeader(DTREK_WORD wCtrl)
     else if ( wCtrl == DTREK_RANK_TALLY )
     {
         m_poHeader->nReplaceValueDictionary("DTRANK_RANK", "CUMULATIVE", m_nCumulativePointCount);
-        m_poHeader->nWrite(sDtrekGetPrefix() + "dtranker.head"); // Save the header
+        if (m_bWriteRankHeaderFile)
+            m_poHeader->nWrite(sDtrekGetPrefix() + "dtranker.head"); // Save the header
         
         return;
     }

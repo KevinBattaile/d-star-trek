@@ -261,6 +261,14 @@ inline void vSetState(const eImage_states eState)
 
 int nSetHeader(Cimage_header *poHeader);
 
+// Load an in-memory 32-bit signed pixel frame (e.g., Eiger HDF5 or ZMQ stream)
+// along with its populated Cimage_header directly into this Cimage.
+int nLoadFromMemory(const Cimage_header& oHeader,
+                    const int* pnPixels,
+                    const int nDim0,
+                    const int nDim1,
+                    const Cstring& sLabel = "");
+
 //
 
 int nGetPixel(const int nWhere[2], short int *piPixel);

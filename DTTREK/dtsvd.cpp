@@ -664,12 +664,12 @@ int nSolveAxB_svd(int nN, float* fANxN, float* fXN, float* fBN)
   // Return 0   on SUCCESS
   //      non-0 on FAILURE
 
-  static double** fMatA=NULL;
-  static double** fMatV=NULL;
-  static double*  fVecW=NULL;
-  static double*  fVecX=NULL;
-  static double*  fVecB=NULL;
-  static int nMatSize=0;
+  static thread_local double** fMatA=NULL;
+  static thread_local double** fMatV=NULL;
+  static thread_local double*  fVecW=NULL;
+  static thread_local double*  fVecX=NULL;
+  static thread_local double*  fVecB=NULL;
+  static thread_local int nMatSize=0;
   int nx,ny;
 
   if (nN>nMatSize) 
@@ -723,10 +723,10 @@ int nInvMatND_svd(int nN,float* fANxN,float* fANxNInv)
 {
   // Return   0 on SUCCESS
   //      non-0 on FAILURE
-    static double** fMatA=NULL;
-	static double** fMatV=NULL;
-	static double*  fVecW=NULL;
-	static int nMatSize=0;
+    static thread_local double** fMatA=NULL;
+	static thread_local double** fMatV=NULL;
+	static thread_local double*  fVecW=NULL;
+	static thread_local int nMatSize=0;
 	int nx,ny,nz;
     double f0;
 
@@ -821,12 +821,12 @@ int nSolveAxB_svd(int nN,double* fANxN,double* fXN,double* fBN)
   // Return 0   on SUCCESS
   //      non-0 on FAILURE
 
-  static double** fMatA=NULL;
-  static double** fMatV=NULL;
-  static double*  fVecW=NULL;
-  static double*  fVecX=NULL;
-  static double*  fVecB=NULL;
-  static int nMatSize=0;
+  static thread_local double** fMatA=NULL;
+  static thread_local double** fMatV=NULL;
+  static thread_local double*  fVecW=NULL;
+  static thread_local double*  fVecX=NULL;
+  static thread_local double*  fVecB=NULL;
+  static thread_local int nMatSize=0;
   int nx,ny;
 
   if (nN>nMatSize) {
@@ -875,10 +875,10 @@ int nInvMatND_svd(int nN,double* fANxN,double* fANxNInv,double* fANxNEigenVecs,d
 {
   // Return   0 on SUCCESS
   //      non-0 on FAILURE
-    static double** fMatA=NULL;
-    static double** fMatV=NULL;
-    static double*  fVecW=NULL;
-    static int nMatSize=0;
+    static thread_local double** fMatA=NULL;
+    static thread_local double** fMatV=NULL;
+    static thread_local double*  fVecW=NULL;
+    static thread_local int nMatSize=0;
     int nx,ny,nz;
     double f0;
 
@@ -989,9 +989,9 @@ int nSolveAxB_gauss(int nN,float* fANxN,float* fXN,float* fBN)
   // Return 0   on SUCCESS
   //      non-0 on FAILURE
 
-	static double** fMatA=NULL;
-	static double** fMatB=NULL;
-	static int nMatSize=0;
+	static thread_local double** fMatA=NULL;
+	static thread_local double** fMatB=NULL;
+	static thread_local int nMatSize=0;
 	int nx,ny;
 
 	if (nN>nMatSize) {
@@ -1087,12 +1087,12 @@ int nSolveLeastSquares(int nNumFuncs,
                                       fFunctionValue += fStandardFunction(ppfFuncs[pnRelIndex[nx]], nPoint, nNumPoints) * pfArgs[pnRelIndex[nx]]; }
 
 
-    static double* pfMatA = NULL;
-    static double* pfMatAInv = NULL;
-    static double* pfMatB = NULL;
-    static double* pfMatX = NULL;
-    static int* pnRelIndex = NULL;
-    static int nMatSize = 0;
+    static thread_local double* pfMatA = NULL;
+    static thread_local double* pfMatAInv = NULL;
+    static thread_local double* pfMatB = NULL;
+    static thread_local double* pfMatX = NULL;
+    static thread_local int* pnRelIndex = NULL;
+    static thread_local int nMatSize = 0;
 
     if (nNumFuncs>nMatSize) {
       if (pfMatA) delete[] pfMatA;
@@ -1342,10 +1342,10 @@ int nSolveLeastSquares(int nNumFuncs,
 // Correct eigenvalues are returned for non-normal matrices, but the eigenvectors will be bogus.
 
 void  vEigen(int nN,double* anxnfMat,double* anfEigenVals,double* anxnfEigenVecs) {
-    static double** fMatA=NULL;
-	static double** fMatV=NULL;
-	static double*  fVecW=NULL;
-	static int nMatSize=0;
+    static thread_local double** fMatA=NULL;
+	static thread_local double** fMatV=NULL;
+	static thread_local double*  fVecW=NULL;
+	static thread_local int nMatSize=0;
 	int nx,ny;
 
 	if (nN>nMatSize) {
@@ -1776,8 +1776,8 @@ int nSolveQuadratic(int nN,
 {
     int nx,ny;
 
-    static double* pfCoeffSol = NULL;
-    int nSolutionSize = 0;
+    static thread_local double* pfCoeffSol = NULL;
+    static thread_local int nSolutionSize = 0;
 
     if (nN>nSolutionSize) {
         delete[] pfCoeffSol;
@@ -1951,8 +1951,8 @@ int     ms_nLeastSquaresOutputMode = 0;
 
 
 int nBisection(int& nState,double fMin,double fMax,double& fTest,double fTestResult,double fResultTarget,double fTestTol) {
-    static double afTestBounds[2];
-    static double afTestResult[2];
+    static thread_local double afTestBounds[2];
+    static thread_local double afTestResult[2];
 
 
     if (nState==0) {

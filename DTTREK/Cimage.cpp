@@ -62,6 +62,8 @@
 
 #include "dskio.h"
 #include "winbmp.h"
+#include "minicbf.h"
+#include "EigerHdf5.h"
 #ifdef RAXIS
 #include "raxis.h"
 #endif
@@ -740,6 +742,11 @@ int Cimage::nRead(const Cstring& sName)
 
   m_sFilename = sTemp;
 
+  if (dtrek::eiger::bIsEigerHdf5Path(sTemp.string()))
+    {
+      return dtrek::eiger::nReadEigerHdf5Frame(sTemp.string(), *this);
+    }
+
 //  cout << "     Cimage::nRead filename is " << sTemp << "\n";
 
   m_eThe_State = eImage_unknown_state;
@@ -1037,9 +1044,10 @@ int Cimage::nRead(const Cstring& sName)
       // Some additional code to go with reading a CBF-file t
       // that has been written out in d*TREK format.
 
-      if ( (eImage_I4 == m_eData_type) && ("PILT_" == sDetName) )
+      if ( (eImage_I4 == m_eData_type) && (("PILT_" == sDetName) || ("EIGER_" == sDetName)) )
         {
-          m_fSatVal          = 1048512.0 - 1.0;               //  2**20 - 2**5
+          if (0 != m_oHeader.nGetValue(Cimage_header::ms_sSaturatedValue, &m_fSatVal))
+            m_fSatVal = 1048512.0 - 1.0;               //  2**20 - 2**5
           const int nStatus = m_oHeader.nGetValue(Cimage_header::ms_sMinRawPixOKValue, &m_fMinRawPixOKValue);
           if (0 != nStatus) m_fMinRawPixOKValue = float(0);
           m_fCompressInfo[0] = 1.0;
@@ -1220,7 +1228,7 @@ int Cimage::nRead(const Cstring& sName)
                 }
               m_pnOverflowOffset = new int   [m_nOverflowCount];
               m_pfOverflowValue  = new float [m_nOverflowCount];
-              register int i;
+              int i;
               for (i = 0; i < m_nOverflowCount; i++)
                 {
                   m_pnOverflowOffset[i] = 0;
@@ -1249,8 +1257,8 @@ int Cimage::nRead(const Cstring& sName)
       m_fCompressInfo[1] = 32768.0;
 
       unsigned short int *puiTemp, iC0, iC1;
-      register int i;
-      register int k;
+      int i;
+      int k;
       float fTemp;
 
       iC0 = (short int) m_fCompressInfo[0];
@@ -1366,7 +1374,7 @@ int Cimage::nRead(const Cstring& sName)
                   }
                 m_pnOverflowOffset = new int   [m_nOverflowCount];
                 m_pfOverflowValue  = new float [m_nOverflowCount];
-                register int i;
+                int i;
                 for (i = 0; i < m_nOverflowCount; i++)
                   {
                     m_pnOverflowOffset[i] = 0;
@@ -1387,7 +1395,7 @@ int Cimage::nRead(const Cstring& sName)
 
       // Place overload values into image if value will fit in unsigned short
 
-      register int i;
+      int i;
       for (i = 0; i < m_nOverflowCount; i++)
         {
           if (65535.0 > m_pfOverflowValue[i])
@@ -1405,7 +1413,7 @@ int Cimage::nRead(const Cstring& sName)
         {
           if (0.0 == m_pfOverflowValue[i])
             {
-              register int j;
+              int j;
               for (j = i; j < m_nOverflowCount-1; j++)
                 {
                   m_pfOverflowValue[j]  = m_pfOverflowValue[j+1];
@@ -1439,7 +1447,7 @@ int Cimage::nRead(const Cstring& sName)
           m_fCompressInfo[1] = 32768.0;
 
           unsigned short int *puiTemp, iC0, iC1;
-          register int k;
+          int k;
           float fTemp;
 
           iC0 = (short int) m_fCompressInfo[0];
@@ -1495,19 +1503,18 @@ int Cimage::nRead(const Cstring& sName)
       nStat = 5;
 #endif
     } // end of IF-BS1_compression block
-#ifdef DTREK_CBF
   else if (eImage_CBF_compression == m_eCompression)
     {
-      // Try to read the CBF file format
+      // Try to read the CBF / miniCBF file format
 
       m_eData_type  = eImage_uI2; // Default data_type will be unsigned short int
       sTemp = Cstring(D_K_UnsignedShortInt);
       (void) m_oHeader.nGetValue(Cstring (D_K_DataType), &sTemp);
       if (Cstring(D_K_LongInt) == sTemp)
         m_eData_type  = eImage_I4; // data_type will be signed long int
-      m_fSatVal = 65535.0;
+      m_fSatVal = 1048512.0;
 
-      // Next line updates m_fSatVal with any environment overrides
+      // Next line updates m_fSatVal with any header/environment value
 
       m_oHeader.nGetValue(Cimage_header::ms_sSaturatedValue, &m_fSatVal);
 
@@ -1531,10 +1538,14 @@ int Cimage::nRead(const Cstring& sName)
       m_nBytesAllocated = nBytes * nUnbinFactor;
       m_nData_size      = nBytes;
 
-      //cout << "About to call nReadCBFData\n" << flush;
-
       if (0 < nBytes)
-        nStat = nReadCBFData(sFilename, m_The_Data.pui, &m_oHeader);
+        {
+          nStat = nReadMiniCBFData(sFilename, m_The_Data.pv, &m_oHeader);
+#ifdef DTREK_CBF
+          if (0 != nStat)
+            nStat = nReadCBFData(sFilename, m_The_Data.pui, &m_oHeader);
+#endif
+        }
 
       // OK, it's been uncompressed and is no longer in CBF format
       // But it might now be internally in R-AXIS format!
@@ -1543,14 +1554,13 @@ int Cimage::nRead(const Cstring& sName)
         {
           (void) m_oHeader.nReplaceValue(Cimage_header::ms_sFilename, m_sFilename);
         }
-      
-      //m_eCompression     = eImage_MSC1_compression;
 
       m_eCompression     = eImage_no_compression;
 
       if (eImage_uI2 == m_eData_type)
         {
-          m_fSatVal          = 1048512.0;               //  2**20 - 2**5
+          if (0 != m_oHeader.nGetValue(Cimage_header::ms_sSaturatedValue, &m_fSatVal))
+            m_fSatVal          = 1048512.0;               //  2**20 - 2**5
           m_fCompressInfo[0] = 32.0;
           m_fCompressInfo[1] = 32768.0;
           (void) m_oHeader.nReplaceValue(Cstring (D_K_Compression), Cstring(D_K_Raxis));
@@ -1563,7 +1573,10 @@ int Cimage::nRead(const Cstring& sName)
         }
       else
         {
-          m_fSatVal          = 1048512.0 - 1.0;               //  2**20 - 2**5
+          if (0 != m_oHeader.nGetValue(Cimage_header::ms_sSaturatedValue, &m_fSatVal))
+            m_fSatVal          = 1048512.0 - 1.0;         //  2**20 - 2**5
+          if (0 != m_oHeader.nGetValue(Cimage_header::ms_sMinRawPixOKValue, &m_fMinRawPixOKValue))
+            m_fMinRawPixOKValue = 0.0f;
           m_fCompressInfo[0] = 1.0;
           m_fCompressInfo[1] = 0.0;
           m_nPixValOffset    = ms_nPilatusPixelValueOffset;
@@ -1576,7 +1589,6 @@ int Cimage::nRead(const Cstring& sName)
       if (0 == nStat) m_eThe_State = eImage_available_state;
 
     } // end of CBF_compression block
-#endif
 #ifdef BAS2000
   else if (eImage_BAS2000_compression == m_eCompression)
     {
@@ -3128,14 +3140,14 @@ Cimage::fGetSiemensPixel(const int nWhere0, const int nWhere1)
 #endif
 
   unsigned short int uiTemp;
-  register int nOffset;
+  int nOffset;
   //float fTemp;
   nOffset = nWhere1 * m_nDim[0] + nWhere0;
   uiTemp =  *(m_The_Data.pui + nOffset);
 
   if (65535 == uiTemp)
     {
-      register int i;
+      int i;
       for (i = 0; i < m_nOverflowCount; i++)
         {
           if (m_pnOverflowOffset[i] == nOffset)
@@ -3468,6 +3480,68 @@ Cimage::nSetHeader(Cimage_header *poHeader)
     }
 
   return (nStat);
+}
+
+int Cimage::nLoadFromMemory(const Cimage_header& oHeader,
+                            const int* pnPixels,
+                            const int nDim0,
+                            const int nDim1,
+                            const Cstring& sLabel)
+{
+  if ((NULL == pnPixels) || (nDim0 <= 0) || (nDim1 <= 0))
+    return 1;
+
+  m_eThe_State = eImage_unknown_state;
+  m_oHeader    = oHeader;
+  if (0 < sLabel.length())
+    {
+      m_sFilename = sLabel;
+      (void) m_oHeader.nReplaceValue(Cimage_header::ms_sFilename, m_sFilename);
+    }
+
+  m_nDim[0]       = nDim0;
+  m_nDim[1]       = nDim1;
+  m_eData_type    = eImage_I4;
+  m_eCompression  = eImage_no_compression;
+  m_eImgByteOrder = (eCPU_byte_orders)nGetByteOrderCPU();
+
+  (void) m_oHeader.nReplaceValue(Cimage_header::ms_sSize1, m_nDim[0]);
+  (void) m_oHeader.nReplaceValue(Cimage_header::ms_sSize2, m_nDim[1]);
+  (void) m_oHeader.nReplaceValue(Cimage_header::ms_sDataType, Cstring(D_K_LongInt));
+  (void) m_oHeader.nReplaceValue(Cimage_header::ms_sByteOrder, sGetByteOrderCPU());
+  (void) m_oHeader.nReplaceValue(Cimage_header::ms_sCompression, Cstring("None"));
+
+  const int nBytes = nDim0 * nDim1 * (int)sizeof(int);
+  if ((NULL == m_The_Data.pc) || (m_nBytesAllocated != nBytes))
+    {
+      if (NULL != m_The_Data.pc)
+        {
+          delete [] m_The_Data.pc;
+          m_The_Data.pc = NULL;
+        }
+      m_The_Data.pc     = new char [nBytes];
+      m_nBytesAllocated = nBytes;
+    }
+  m_nData_size    = nBytes;
+  m_Next_Pixel.pc = m_The_Data.pc;
+
+  memcpy(m_The_Data.pn, pnPixels, (size_t)nBytes);
+
+  if (0 != m_oHeader.nGetValue(Cimage_header::ms_sSaturatedValue, &m_fSatVal))
+    m_fSatVal = 1000000.0f;
+  if (0 != m_oHeader.nGetValue(Cimage_header::ms_sMinRawPixOKValue, &m_fMinRawPixOKValue))
+    m_fMinRawPixOKValue = 0.0f;
+
+  m_fCompressInfo[0] = 1.0f;
+  m_fCompressInfo[1] = 0.0f;
+  m_nPixValOffset    = ms_nPilatusPixelValueOffset;
+
+  prfGetPixel        = &Cimage::fGetCBFPixel;
+  prfCvtUItoFloat    = &Cimage::fCvtCBFtoFloat;
+  prnSetPixel        = &Cimage::nSetCBFPixel;
+
+  m_eThe_State       = eImage_available_state;
+  return 0;
 }
 
 // Bin pixel intensities acording to a custom bin array vecBins, and a "test-bit" bin array vecBitBins. 

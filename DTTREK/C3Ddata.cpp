@@ -52,6 +52,7 @@
 //+Include files
 
 #include <string.h>          // For memcpy
+#include <mutex>
 #include "Dtrek.h"
 #include "C3Ddata.h"         // Class definition and prototypes
 #include "dtsvd.h"
@@ -71,20 +72,20 @@ using std::flush;
 
 #define C3DDATA_MAX_FREE 2048
 
-int     C3Ddata::ms_nNumObjects       = 0;
-int*    C3Ddata::ms_pnFreeSize        = NULL;
-float** C3Ddata::ms_ppfFreeFloat      = NULL;
-int     C3Ddata::ms_nFreeCount        = 0;
-int     C3Ddata::ms_nSoftCount        = 0;
-int     C3Ddata::ms_nHardCount        = 0;
+thread_local int     C3Ddata::ms_nNumObjects       = 0;
+thread_local int*    C3Ddata::ms_pnFreeSize        = NULL;
+thread_local float** C3Ddata::ms_ppfFreeFloat      = NULL;
+thread_local int     C3Ddata::ms_nFreeCount        = 0;
+thread_local int     C3Ddata::ms_nSoftCount        = 0;
+thread_local int     C3Ddata::ms_nHardCount        = 0;
 
-int     C3Ddata::ms_nAllocSmooth      = 0;
-int*    C3Ddata::ms_pnMask            = NULL;
-float*  C3Ddata::ms_pfMask            = NULL;
-float*  C3Ddata::ms_pfPrint           = NULL;
+thread_local int     C3Ddata::ms_nAllocSmooth      = 0;
+thread_local int*    C3Ddata::ms_pnMask            = NULL;
+thread_local float*  C3Ddata::ms_pfMask            = NULL;
+thread_local float*  C3Ddata::ms_pfPrint           = NULL;
 
-int     C3Ddata::ms_nAllocScratchInt = 0;
-int*    C3Ddata::ms_apnScratchInt[2] = { NULL,NULL};
+thread_local int     C3Ddata::ms_nAllocScratchInt = 0;
+thread_local int*    C3Ddata::ms_apnScratchInt[2] = { NULL,NULL};
 
 int     C3Ddata::ms_nHighMask =                0x0001;
 int     C3Ddata::ms_nEllipsoidMask =           0x0002;
@@ -215,7 +216,7 @@ void C3DdataOutput::vInit() {
 void
 C3DdataOutput::vGetCentroid(float *pfCentroid)
 {
-  register int i;
+  int i;
   for (i = 0; i < 3; i++)
     {
       pfCentroid[i] = m_a3fCentroid[i];
@@ -226,7 +227,7 @@ C3DdataOutput::vGetCentroid(float *pfCentroid)
 void
 C3DdataOutput::vGetPeakSize(float *pfSize)
 {
-  register int i;
+  int i;
   for (i = 0; i < 3; i++)
     {
       pfSize[i] = m_a3fPeakSize[i];
@@ -376,30 +377,33 @@ C3Ddata::nInitValues(void)
   m_eType          = e3Ddata_ushort;
   m_poImage        = NULL;
         
-  if (ms_nSpecialOptions == -1) 
-    {
-      Cstring sTemp = sGetEnv("DTREK_C3DDATA_SPECIAL");
-      if (sTemp.length()!=0) 
-        {
-          if (1 != sscanf(sTemp.string(),"%d",&ms_nSpecialOptions)) 
-            {
-              printf("Could not read bitmask in DTREK_C3DDATA_SPECIAL");
-              ms_nSpecialOptions = 0x000b; // This is 11
-            }
-          else
-            {
-              cout << "SPECIAL OPTIONS: " << ms_nSpecialOptions << endl;
-            }
-        }
-      else
-        {
-          ms_nSpecialOptions = 
-            (1 << eSpecial_TrimEdges) |
-                                //(1 << eSpecial_DoNotIntegrateGarbage) |
-            (1 << eSpecial_PhiHKLLimits);
-                                //(1 << eSpecial_UseMosaicityBoundsOnStrong);
-        }
-    }
+  static std::once_flag s_oSpecialOptionsOnce;
+  std::call_once(s_oSpecialOptionsOnce, []() {
+    if (ms_nSpecialOptions == -1)
+      {
+        Cstring sTemp = sGetEnv("DTREK_C3DDATA_SPECIAL");
+        if (sTemp.length()!=0)
+          {
+            if (1 != sscanf(sTemp.string(),"%d",&ms_nSpecialOptions))
+              {
+                printf("Could not read bitmask in DTREK_C3DDATA_SPECIAL");
+                ms_nSpecialOptions = 0x000b; // This is 11
+              }
+            else
+              {
+                cout << "SPECIAL OPTIONS: " << ms_nSpecialOptions << endl;
+              }
+          }
+        else
+          {
+            ms_nSpecialOptions =
+              (1 << eSpecial_TrimEdges) |
+                                  //(1 << eSpecial_DoNotIntegrateGarbage) |
+              (1 << eSpecial_PhiHKLLimits);
+                                  //(1 << eSpecial_UseMosaicityBoundsOnStrong);
+          }
+      }
+  });
         
   return (0);
 }
@@ -445,8 +449,8 @@ int C3Ddata::nFill2D(Cimage *poImage, const int nWhich)
     }
 
   int a2nOffset[2];
-  static bool s_bFirstTime = TRUE;
-  static int  s_a2nSpecial[2] = {0, 0};
+  static thread_local bool s_bFirstTime = TRUE;
+  static thread_local int  s_a2nSpecial[2] = {0, 0};
 
   if (s_bFirstTime)
     {
@@ -546,10 +550,10 @@ int C3Ddata::nFill2D(Cimage *poImage, const int nWhich)
 void
 C3Ddata::vGetShiftedCentroid(float a3fCent[3],double fIntensity,int nSlice,bool bSet,int a2nAdjCent[2]) {
     const int nMaxSlices = 40;
-    static double aa2fObsCent[nMaxSlices][2];
-    static double afObsWeight[nMaxSlices];
-    static int anObsSlice[nMaxSlices];
-    static int nObsSlices;
+    static thread_local double aa2fObsCent[nMaxSlices][2];
+    static thread_local double afObsWeight[nMaxSlices];
+    static thread_local int anObsSlice[nMaxSlices];
+    static thread_local int nObsSlices;
     int nx=0;
     
     if ((nSlice < 0) && (bSet))
@@ -1479,7 +1483,7 @@ C3Ddata::vFreeInit(void)
     ms_ppfFreeFloat = new float* [C3DDATA_MAX_FREE];
 
 
-  register int i;
+  int i;
   for (i = 0; i < C3DDATA_MAX_FREE; i++)
     {
       ms_pnFreeSize[i]    = 0;
@@ -1497,7 +1501,7 @@ C3Ddata::vFreeDelete(void)
 
   if (NULL != ms_ppfFreeFloat)
     {
-      register int i;
+      int i;
       for (i = 0; i < ms_nFreeCount; i++)
 	{
 	  if (NULL != ms_ppfFreeFloat[i])
