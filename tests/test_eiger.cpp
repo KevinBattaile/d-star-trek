@@ -411,9 +411,36 @@ bool TestHdf5MasterReader()
     // Read frames 0 and 2 via Cimage::nRead("test_eiger_master.h5:<idx>") (exercises caching)
     Cimage img0(Cstring((masterPath + ":0").c_str()));
     Cimage img2(Cstring((masterPath + ":2").c_str()));
+
+    // Verify standalone *_master.h5 header extraction succeeds even without *_data_*.h5
+    vClearEigerHdf5Cache();
+    std::remove(dataPath.c_str());
+    Cimage_header hdrMasterOnly(Cstring(masterPath.c_str()));
     vClearEigerHdf5Cache();
     std::remove(masterPath.c_str());
-    std::remove(dataPath.c_str());
+
+    if (!hdrMasterOnly.bIsAvailable())
+    {
+        std::cerr << "FAIL: Cimage_header failed on standalone Eiger *_master.h5\n";
+        return false;
+    }
+    int anDims[2] = {0, 0};
+    double adWavelength[2] = {0.0, 0.0};
+    if (hdrMasterOnly.nGetValue(Cstring("EIGER_DETECTOR_DIMENSIONS"), 2, anDims) != 0 ||
+        anDims[0] != static_cast<int>(kW) || anDims[1] != static_cast<int>(kH) ||
+        hdrMasterOnly.nGetValue(Cstring("SOURCE_WAVELENGTH"), 2, adWavelength) != 0 ||
+        !NearlyEqual(adWavelength[1], 1.0, 1e-4))
+    {
+        std::cerr << "FAIL: standalone Eiger *_master.h5 header metadata mismatch\n";
+        return false;
+    }
+    Crotation rotMaster(hdrMasterOnly);
+    if (!NearlyEqual(rotMaster.fGetRotStart(), 10.0, 1e-3) ||
+        !NearlyEqual(rotMaster.fGetIncrement(), 0.25, 1e-3))
+    {
+        std::cerr << "FAIL: standalone Eiger *_master.h5 rotation metadata mismatch\n";
+        return false;
+    }
 
     if (!img0.bIsAvailable() || !img2.bIsAvailable())
     {

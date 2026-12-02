@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iostream>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -259,11 +261,17 @@ struct CEigerHdf5Reader::Impl
 
     void closeAll()
     {
+        H5E_auto2_t origFunc = nullptr;
+        void* origClientData = nullptr;
+        H5Eget_auto2(H5E_DEFAULT, &origFunc, &origClientData);
+        H5Eset_auto2(H5E_DEFAULT, nullptr, nullptr);
+
         for (auto& entry : vecDatasets)
         {
             if (entry.hDataset >= 0)
             {
-                H5Dclose(entry.hDataset);
+                if (H5Iis_valid(entry.hDataset) > 0)
+                    H5Dclose(entry.hDataset);
                 entry.hDataset = -1;
             }
         }
@@ -271,9 +279,12 @@ struct CEigerHdf5Reader::Impl
         nTotalFrames = 0;
         if (hFile >= 0)
         {
-            H5Fclose(hFile);
+            if (H5Iis_valid(hFile) > 0)
+                H5Fclose(hFile);
             hFile = -1;
         }
+
+        H5Eset_auto2(H5E_DEFAULT, origFunc, origClientData);
     }
 
     ~Impl() { closeAll(); }
@@ -357,6 +368,13 @@ bool CEigerHdf5Reader::bOpen(const std::string& sMasterPath)
     }
     m_poImpl->hFile = hFile;
 
+    // Register cache teardown AFTER HDF5 has initialized its own atexit handler
+    // so LIFO atexit order closes cached HDF5 handles before libhdf5 tears down.
+    static std::once_flag s_oAtexitOnce;
+    std::call_once(s_oAtexitOnce, []() {
+        std::atexit(vClearEigerHdf5Cache);
+    });
+
     // 1. Read detector & experiment metadata from standard NeXus / Eiger paths
     int64_t iVal = 0;
     double dVal = 0.0;
@@ -383,8 +401,12 @@ bool CEigerHdf5Reader::bOpen(const std::string& sMasterPath)
         m_oMeta.bHasBeamCenter = true;
     }
 
-    if (H5ReadDoubleScalar(hFile, "/entry/instrument/detector/detector_distance", dVal))
+    if (H5ReadDoubleScalar(hFile, "/entry/instrument/detector/detector_distance", dVal) ||
+        H5ReadDoubleScalar(hFile, "/entry/instrument/detector/distance", dVal))
         m_oMeta.dDistance_mm = (dVal < 5.0) ? dVal * 1000.0 : dVal;
+    if (H5ReadDoubleScalar(hFile, "/entry/instrument/detector/goniometer/two_theta", dVal) ||
+        H5ReadDoubleScalar(hFile, "/entry/instrument/detector/transformations/two_theta", dVal))
+        m_oMeta.dTwoTheta_deg = dVal;
     if (H5ReadDoubleScalar(hFile, "/entry/instrument/detector/sensor_thickness", dVal))
         m_oMeta.dSensorThickness_m = dVal;
     if (H5ReadDoubleScalar(hFile, "/entry/instrument/detector/count_time", dVal))
@@ -392,7 +414,8 @@ bool CEigerHdf5Reader::bOpen(const std::string& sMasterPath)
     if (H5ReadDoubleScalar(hFile, "/entry/instrument/detector/frame_time", dVal))
         m_oMeta.dFrameTime_s = dVal;
 
-    if (H5ReadInt64Scalar(hFile, "/entry/instrument/detector/detectorSpecific/countrate_correction_count_cutoff", iVal) && iVal > 0)
+    if ((H5ReadInt64Scalar(hFile, "/entry/instrument/detector/detectorSpecific/countrate_correction_count_cutoff", iVal) ||
+         H5ReadInt64Scalar(hFile, "/entry/instrument/detector/saturation_value", iVal)) && iVal > 0)
         m_oMeta.dSaturationValue = static_cast<double>(iVal);
     if (H5ReadInt64Scalar(hFile, "/entry/instrument/detector/detectorSpecific/nimages", iVal) && iVal > 0)
         m_oMeta.nTotalImages = static_cast<size_t>(iVal);
@@ -428,120 +451,124 @@ bool CEigerHdf5Reader::bOpen(const std::string& sMasterPath)
     H5ReadUint32Array(hFile, "/entry/instrument/detector/detectorSpecific/pixel_mask",
                       m_oMeta.vecPixelMask);
 
-    // 2. Discover and cache /entry/data/data_* datasets (resolving external links)
-    if (!H5PathExists(hFile, "/entry/data"))
-    {
-        restoreErr();
-        vClose();
-        m_sLastError = "HDF5 master file missing /entry/data group";
-        return false;
-    }
-
-    hid_t grp = H5Gopen2(hFile, "/entry/data", H5P_DEFAULT);
-    if (grp < 0)
-    {
-        restoreErr();
-        vClose();
-        m_sLastError = "Failed to open /entry/data group";
-        return false;
-    }
-
-    H5G_info_t ginfo;
-    std::vector<std::string> linkNames;
-    if (H5Gget_info(grp, &ginfo) >= 0)
-    {
-        for (hsize_t idx = 0; idx < ginfo.nlinks; ++idx)
-        {
-            ssize_t nameLen = H5Lget_name_by_idx(grp, ".", H5_INDEX_NAME, H5_ITER_INC,
-                                                 idx, nullptr, 0, H5P_DEFAULT);
-            if (nameLen <= 0)
-                continue;
-            std::string name(static_cast<size_t>(nameLen), '\0');
-            H5Lget_name_by_idx(grp, ".", H5_INDEX_NAME, H5_ITER_INC,
-                               idx, &name[0], static_cast<size_t>(nameLen) + 1, H5P_DEFAULT);
-            if (name.compare(0, 5, "data_") == 0 || name == "data")
-                linkNames.push_back(std::move(name));
-        }
-    }
-    std::sort(linkNames.begin(), linkNames.end());
-
+    // 2. Discover and cache /entry/data/data_* datasets (resolving external links if present).
+    // Header-only extraction from *_master.h5 is still allowed even if external *_data_*.h5
+    // files are missing or not yet transferred, provided detector metadata was read above.
     size_t frameCursor = 0;
-    for (const auto& linkName : linkNames)
+    if (H5PathExists(hFile, "/entry/data"))
     {
-        hid_t dset = H5Dopen2(grp, linkName.c_str(), H5P_DEFAULT);
-        if (dset < 0)
-            continue; // External link target may not exist yet or be missing
-
-        hid_t space = H5Dget_space(dset);
-        int ndims = (space >= 0) ? H5Sget_simple_extent_ndims(space) : 0;
-        if (ndims != 3)
+        hid_t grp = H5Gopen2(hFile, "/entry/data", H5P_DEFAULT);
+        if (grp >= 0)
         {
-            if (space >= 0)
-                H5Sclose(space);
-            H5Dclose(dset);
-            continue;
-        }
-
-        hsize_t dims[3] = {0, 0, 0};
-        H5Sget_simple_extent_dims(space, dims, nullptr);
-        H5Sclose(space);
-
-        hid_t dtype = H5Dget_type(dset);
-        DataDatasetEntry entry;
-        entry.sLinkName = linkName;
-        entry.hDataset = dset;
-        entry.nStartFrame = frameCursor;
-        entry.nNumFrames = static_cast<size_t>(dims[0]);
-        entry.nHeight = static_cast<size_t>(dims[1]);
-        entry.nWidth = static_cast<size_t>(dims[2]);
-        entry.nElemSize = (dtype >= 0) ? H5Tget_size(dtype) : 2;
-        entry.bSigned = (dtype >= 0 && H5Tget_sign(dtype) == H5T_SGN_2);
-        if (dtype >= 0)
-            H5Tclose(dtype);
-
-        hid_t dcpl = H5Dget_create_plist(dset);
-        if (dcpl >= 0)
-        {
-            entry.bIsChunked = (H5Pget_layout(dcpl) == H5D_CHUNKED);
-            int nfilters = H5Pget_nfilters(dcpl);
-            for (int f = 0; f < nfilters; ++f)
+            H5G_info_t ginfo;
+            std::vector<std::string> linkNames;
+            if (H5Gget_info(grp, &ginfo) >= 0)
             {
-                unsigned flags = 0;
-                size_t cdNelmts = 0;
-                char fname[64] = {0};
-                H5Z_filter_t fid = H5Pget_filter2(dcpl, static_cast<unsigned>(f),
-                                                  &flags, &cdNelmts, nullptr,
-                                                  sizeof(fname), fname, nullptr);
-                if (fid == kFilterBitshuffle)
-                    entry.bHasBitshuffle = true;
-                else if (fid == kFilterLz4)
-                    entry.bHasLz4 = true;
-                else if (fid != H5Z_FILTER_ERROR)
-                    entry.bHasOtherFilter = true;
+                for (hsize_t idx = 0; idx < ginfo.nlinks; ++idx)
+                {
+                    ssize_t nameLen = H5Lget_name_by_idx(grp, ".", H5_INDEX_NAME, H5_ITER_INC,
+                                                         idx, nullptr, 0, H5P_DEFAULT);
+                    if (nameLen <= 0)
+                        continue;
+                    std::string name(static_cast<size_t>(nameLen), '\0');
+                    H5Lget_name_by_idx(grp, ".", H5_INDEX_NAME, H5_ITER_INC,
+                                       idx, &name[0], static_cast<size_t>(nameLen) + 1, H5P_DEFAULT);
+                    if (name.compare(0, 5, "data_") == 0 || name == "data")
+                        linkNames.push_back(std::move(name));
+                }
             }
-            H5Pclose(dcpl);
+            std::sort(linkNames.begin(), linkNames.end());
+
+            for (const auto& linkName : linkNames)
+            {
+                hid_t dset = H5Dopen2(grp, linkName.c_str(), H5P_DEFAULT);
+                if (dset < 0)
+                    continue; // External link target may not exist yet or be missing
+
+                hid_t space = H5Dget_space(dset);
+                int ndims = (space >= 0) ? H5Sget_simple_extent_ndims(space) : 0;
+                if (ndims != 3)
+                {
+                    if (space >= 0)
+                        H5Sclose(space);
+                    H5Dclose(dset);
+                    continue;
+                }
+
+                hsize_t dims[3] = {0, 0, 0};
+                H5Sget_simple_extent_dims(space, dims, nullptr);
+                H5Sclose(space);
+
+                hid_t dtype = H5Dget_type(dset);
+                DataDatasetEntry entry;
+                entry.sLinkName = linkName;
+                entry.hDataset = dset;
+                entry.nStartFrame = frameCursor;
+                entry.nNumFrames = static_cast<size_t>(dims[0]);
+                entry.nHeight = static_cast<size_t>(dims[1]);
+                entry.nWidth = static_cast<size_t>(dims[2]);
+                entry.nElemSize = (dtype >= 0) ? H5Tget_size(dtype) : 2;
+                entry.bSigned = (dtype >= 0 && H5Tget_sign(dtype) == H5T_SGN_2);
+                if (dtype >= 0)
+                    H5Tclose(dtype);
+
+                hid_t dcpl = H5Dget_create_plist(dset);
+                if (dcpl >= 0)
+                {
+                    entry.bIsChunked = (H5Pget_layout(dcpl) == H5D_CHUNKED);
+                    int nfilters = H5Pget_nfilters(dcpl);
+                    for (int f = 0; f < nfilters; ++f)
+                    {
+                        unsigned flags = 0;
+                        size_t cdNelmts = 0;
+                        char fname[64] = {0};
+                        H5Z_filter_t fid = H5Pget_filter2(dcpl, static_cast<unsigned>(f),
+                                                          &flags, &cdNelmts, nullptr,
+                                                          sizeof(fname), fname, nullptr);
+                        if (fid == kFilterBitshuffle)
+                            entry.bHasBitshuffle = true;
+                        else if (fid == kFilterLz4)
+                            entry.bHasLz4 = true;
+                        else if (fid != H5Z_FILTER_ERROR)
+                            entry.bHasOtherFilter = true;
+                    }
+                    H5Pclose(dcpl);
+                }
+
+                if (m_oMeta.nDim0 <= 0)
+                    m_oMeta.nDim0 = static_cast<int>(entry.nWidth);
+                if (m_oMeta.nDim1 <= 0)
+                    m_oMeta.nDim1 = static_cast<int>(entry.nHeight);
+
+                frameCursor += entry.nNumFrames;
+                m_poImpl->vecDatasets.push_back(std::move(entry));
+            }
+
+            H5Gclose(grp);
         }
-
-        if (m_oMeta.nDim0 <= 0)
-            m_oMeta.nDim0 = static_cast<int>(entry.nWidth);
-        if (m_oMeta.nDim1 <= 0)
-            m_oMeta.nDim1 = static_cast<int>(entry.nHeight);
-
-        frameCursor += entry.nNumFrames;
-        m_poImpl->vecDatasets.push_back(std::move(entry));
     }
-
-    H5Gclose(grp);
     restoreErr();
 
-    m_poImpl->nTotalFrames = frameCursor;
-    if (m_oMeta.nTotalImages == 0)
-        m_oMeta.nTotalImages = frameCursor;
+    if (frameCursor > 0)
+    {
+        m_poImpl->nTotalFrames = frameCursor;
+        if (m_oMeta.nTotalImages == 0)
+            m_oMeta.nTotalImages = frameCursor;
+    }
+    else
+    {
+        const size_t nMetaFrames = std::max(
+            m_oMeta.nTotalImages * std::max<size_t>(1, m_oMeta.nTrigger),
+            m_oMeta.vecOmegaValues_deg.size());
+        m_poImpl->nTotalFrames = (nMetaFrames > 0) ? nMetaFrames : 1;
+        if (m_oMeta.nTotalImages == 0)
+            m_oMeta.nTotalImages = m_poImpl->nTotalFrames;
+    }
 
-    if (m_poImpl->vecDatasets.empty())
+    if (m_poImpl->vecDatasets.empty() && (m_oMeta.nDim0 <= 0 || m_oMeta.nDim1 <= 0))
     {
         vClose();
-        m_sLastError = "No readable 3D data datasets found under /entry/data";
+        m_sLastError = "No readable 3D data datasets or Eiger detector metadata found in HDF5 file";
         return false;
     }
 
@@ -688,7 +715,11 @@ int nReadEigerHdf5Header(const std::string& sPathSpec, Cimage_header& oHeader)
     {
         auto reader = std::make_unique<CEigerHdf5Reader>();
         if (!reader->bOpen(masterPath))
+        {
+            if (!reader->sGetLastError().empty())
+                std::cerr << "ERROR (Eiger HDF5): " << reader->sGetLastError() << "\n";
             return 2;
+        }
         g_poCachedReader = std::move(reader);
         g_sCachedMasterPath = masterPath;
     }
@@ -708,12 +739,28 @@ int nReadEigerHdf5Frame(const std::string& sPathSpec, Cimage& oImage)
     {
         auto reader = std::make_unique<CEigerHdf5Reader>();
         if (!reader->bOpen(masterPath))
+        {
+            if (!reader->sGetLastError().empty())
+                std::cerr << "ERROR (Eiger HDF5): " << reader->sGetLastError() << "\n";
             return 2;
+        }
         g_poCachedReader = std::move(reader);
         g_sCachedMasterPath = masterPath;
     }
 
-    return g_poCachedReader->nReadFrame(frameIdx, oImage);
+    int nStat = g_poCachedReader->nReadFrame(frameIdx, oImage);
+    if (nStat != 0)
+    {
+        // Re-open once in case external *_data_*.h5 files appeared after an earlier header-only open
+        auto reader = std::make_unique<CEigerHdf5Reader>();
+        if (reader->bOpen(masterPath))
+        {
+            g_poCachedReader = std::move(reader);
+            g_sCachedMasterPath = masterPath;
+            nStat = g_poCachedReader->nReadFrame(frameIdx, oImage);
+        }
+    }
+    return nStat;
 }
 
 void vClearEigerHdf5Cache()

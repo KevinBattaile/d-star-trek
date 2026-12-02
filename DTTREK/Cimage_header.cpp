@@ -1402,6 +1402,17 @@ Cimage_header::nRead(int* pnFile, const Cstring& rsFilename,
     {
       sNameForTemplate = rsOrigFilename;
     }
+
+  if (dtrek::eiger::bIsEigerHdf5Path(sNameForTemplate.string()))
+    {
+      nEmpty();
+      nStat = dtrek::eiger::nReadEigerHdf5Header(sNameForTemplate.string(), *this);
+      if (0 == nStat)
+        {
+          m_eThe_State = eImage_header_available_state;
+        }
+      return (nStat);
+    }
 #ifdef BAS2000
 	if(-1 != sNameForTemplate.find(".img"))
 	{
