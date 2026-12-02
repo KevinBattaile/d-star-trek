@@ -308,6 +308,10 @@ C3Ddata::C3Ddata(const C3Ddata& oOther)
   m_pfData  = NULL;
   m_pflData = NULL;
   m_pnData  = NULL;
+  m_nAlloc  = 0;
+  m_nScratchSlices = 0;
+  for (int i = 0; i < m_nScratchFloatSize; i++)
+    m_apfScratchFloat[i] = NULL;
   vGetMemory(m_eType);
 }
 
@@ -319,6 +323,9 @@ C3Ddata::~C3Ddata()
   m_pflData = NULL;
   m_pnData  = NULL;
   m_nAlloc  = 0;
+  m_nScratchSlices = 0;
+  for (int i = 0; i < m_nScratchFloatSize; i++)
+    m_apfScratchFloat[i] = NULL;
   ms_nNumObjects--;
   if (0 >= ms_nNumObjects)
     {
@@ -376,6 +383,9 @@ C3Ddata::nInitValues(void)
   m_pnData         = NULL;
   m_eType          = e3Ddata_ushort;
   m_poImage        = NULL;
+  m_nScratchSlices = 0;
+  for (int i = 0; i < m_nScratchFloatSize; i++)
+    m_apfScratchFloat[i] = NULL;
         
   static std::once_flag s_oSpecialOptionsOnce;
   std::call_once(s_oSpecialOptionsOnce, []() {
@@ -1140,6 +1150,9 @@ void C3Ddata::vCheckMemory() {
 	  m_pflData = NULL;
 	  m_pnData  = NULL;
 	  m_nAlloc  = 0;
+	  m_nScratchSlices = 0;
+	  for (int i = 0; i < m_nScratchFloatSize; i++)
+	    m_apfScratchFloat[i] = NULL;
 	  vGetMemory(eGetType());
     };
 };
@@ -1207,7 +1220,11 @@ C3Ddata::nConvertToFloat(Cimage* poImageIn, C3Ddata *po3DOther)
           po3DOther->m_puiData = NULL;
           po3DOther->m_pfData  = NULL;
           po3DOther->m_pflData = NULL;
+          po3DOther->m_pnData  = NULL;
           po3DOther->m_nAlloc  = 0;
+          po3DOther->m_nScratchSlices = 0;
+          for (int k = 0; k < m_nScratchFloatSize; k++)
+            po3DOther->m_apfScratchFloat[k] = NULL;
           po3DOther->m_nExt[0] = m_nExt[0];
           po3DOther->m_nExt[1] = m_nExt[1];
           po3DOther->m_nExt[2] = m_nExt[2];
@@ -1536,8 +1553,11 @@ C3Ddata::vGetMemory(const e3Ddata_types eType)
     int nx;
 
     nRequested = m_nExt[0]*m_nExt[1]*m_nExt[2];
+    m_nScratchSlices = 0;
+    for (nx = 0; nx < m_nScratchFloatSize; nx++)
+        m_apfScratchFloat[nx] = NULL;
     
-    if (0 >= nRequested)
+    if ( (0 >= m_nExt[0]) || (0 >= m_nExt[1]) || (0 >= m_nExt[2]) || (0 >= nRequested) )
         return;
     
     if (NULL != m_pfData)
@@ -1565,6 +1585,7 @@ C3Ddata::vGetMemory(const e3Ddata_types eType)
 
     ms_nHardCount++;
     m_nAlloc = m_nExt[0]*m_nExt[1]*m_nExt[2] + m_nExt[2]*m_nScratchFloatSize;
+    m_nScratchSlices = m_nExt[2];
 
     for (nx =0; nx < m_nScratchFloatSize;nx++) {
         m_apfScratchFloat[nx] = &m_pfData[nDataSize + nx*m_nExt[2]];
@@ -1640,7 +1661,8 @@ C3Ddata::nCopyFrom(const C3Ddata& ro3DdataIn)
   
   int nRequested,nSize,nDataSize;
 
-  for (i = 0; i < m_nScratchFloatSize; i++) {
+  if ( (NULL != m_pfData) && (0 < m_nExt[0]) && (0 < m_nExt[1]) && (0 < m_nExt[2]) )
+    {
       nRequested = (m_nExt[0]*m_nExt[1]*m_nExt[2]);
       if (e3Ddata_ushort == m_eType)
           nSize = nRequested / 2 + (nRequested % 2) ;
@@ -1649,12 +1671,22 @@ C3Ddata::nCopyFrom(const C3Ddata& ro3DdataIn)
       else
           nSize = nRequested;
       nDataSize = nSize + (nSize % 2);
+      m_nScratchSlices = m_nExt[2];
 
-      m_apfScratchFloat[i] = &m_pfData[nDataSize];
-
-      m_apfScratchFloat[i] += i*m_nExt[2];
-      memcpy(m_apfScratchFloat[i],ro3DdataIn.m_apfScratchFloat[i],sizeof(float)*m_nExt[2]);
-  };
+      for (i = 0; i < m_nScratchFloatSize; i++) {
+          m_apfScratchFloat[i] = &m_pfData[nDataSize] + i*m_nExt[2];
+          if ( (NULL != ro3DdataIn.m_apfScratchFloat[i]) && (ro3DdataIn.m_nScratchSlices >= m_nExt[2]) )
+            memcpy(m_apfScratchFloat[i],ro3DdataIn.m_apfScratchFloat[i],sizeof(float)*m_nExt[2]);
+          else
+            memset(m_apfScratchFloat[i],0,sizeof(float)*m_nExt[2]);
+      };
+    }
+  else
+    {
+      m_nScratchSlices = 0;
+      for (i = 0; i < m_nScratchFloatSize; i++)
+        m_apfScratchFloat[i] = NULL;
+    }
 
   return (nNeeded);
 }

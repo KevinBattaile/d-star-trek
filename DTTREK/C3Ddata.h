@@ -247,6 +247,7 @@ public:
   static thread_local int   *ms_apnScratchInt[2];
   static thread_local int    ms_nAllocScratchInt;
          float *m_apfScratchFloat[m_nScratchFloatSize];
+         int    m_nScratchSlices;
   
 
   static thread_local int    *ms_pnFreeSize;
@@ -314,7 +315,7 @@ inline float* pfGetPerSliceSigma() { return m_apfScratchFloat[m_nScratchFloatSig
 inline float* pfGetPerSliceProfitIntensity() { return m_apfScratchFloat[m_nScratchFloatIntensityProfit]; };
 inline float* pfGetPerSliceProfitSigma() { return m_apfScratchFloat[m_nScratchFloatSigmaProfit]; };
 inline float* pfGetPerSliceBackgroundSigma() { return m_apfScratchFloat[m_nScratchFloatSigmaBackground]; };
-inline int	  nGetPerSliceProfitFlag(int nImage) { return (int) m_apfScratchFloat[m_nScratchFloatStatus][nImage]; };
+inline int	  nGetPerSliceProfitFlag(int nImage) { return ( (0 <= nImage) && (nImage < m_nScratchSlices) && (NULL != m_apfScratchFloat[m_nScratchFloatStatus]) ) ? (int) m_apfScratchFloat[m_nScratchFloatStatus][nImage] : 0; };
 
 inline float* pfGetPerSliceBackground(int nSlice) { return m_apfScratchFloat[m_nScratchFloatBackground] + nSlice*3; };
 inline float* pfGetPrintMask() { return ms_pfPrint; };
@@ -343,8 +344,31 @@ inline void vSetValue(const double fValue, const int n0, const int n1, const int
 inline void vSetValue(const unsigned short int uiValue, const int n0, const int n1, const int n2)
   { m_puiData[n2 * (m_nExt[0] * m_nExt[1]) + (n1 * m_nExt[0]) + n0] = uiValue; }
 
-inline void vSetCompetingSpot(int nSlice,float fPix0,float fPix1) { m_apfScratchFloat[m_nScratchFloatCompete + 0][nSlice] = fPix0; m_apfScratchFloat[m_nScratchFloatCompete + 1][nSlice] = fPix1; };
-inline void vGetCompetingSpot(int nSlice,float* pfPix0,float* pfPix1) { *pfPix0 = m_apfScratchFloat[m_nScratchFloatCompete + 0][nSlice]; *pfPix1 = m_apfScratchFloat[m_nScratchFloatCompete + 1][nSlice]; };
+inline void vSetCompetingSpot(int nSlice,float fPix0,float fPix1)
+{
+  if ( (0 <= nSlice) && (nSlice < m_nScratchSlices)
+       && (NULL != m_apfScratchFloat[m_nScratchFloatCompete + 0])
+       && (NULL != m_apfScratchFloat[m_nScratchFloatCompete + 1]) )
+    {
+      m_apfScratchFloat[m_nScratchFloatCompete + 0][nSlice] = fPix0;
+      m_apfScratchFloat[m_nScratchFloatCompete + 1][nSlice] = fPix1;
+    }
+};
+inline void vGetCompetingSpot(int nSlice,float* pfPix0,float* pfPix1)
+{
+  if ( (0 <= nSlice) && (nSlice < m_nScratchSlices)
+       && (NULL != m_apfScratchFloat[m_nScratchFloatCompete + 0])
+       && (NULL != m_apfScratchFloat[m_nScratchFloatCompete + 1]) )
+    {
+      *pfPix0 = m_apfScratchFloat[m_nScratchFloatCompete + 0][nSlice];
+      *pfPix1 = m_apfScratchFloat[m_nScratchFloatCompete + 1][nSlice];
+    }
+  else
+    {
+      if (NULL != pfPix0) *pfPix0 = 0.0f;
+      if (NULL != pfPix1) *pfPix1 = 0.0f;
+    }
+};
 
 inline int  nGetLayersFilled(int nLayer = 2) { return (m_nFilled[nLayer]); }
 inline void vSetFilled(int n0,int n1,int n2) { m_nFilled[0] = max(m_nFilled[0],n0); m_nFilled[1] = max(n1,m_nFilled[1]); m_nFilled[2] = max(n2,m_nFilled[2]); };

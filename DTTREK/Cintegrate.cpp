@@ -1414,14 +1414,24 @@ pre_refine_rollback:
       ANLSTOP(22);
       ANLPRINT(22);
 
-      if ( (0 != nStat) || (!oImage.bIsAvailable()) )
+      if ( (0 != nStat) || (!oImage.bIsAvailable())
+           || (0 >= oImage.nGetDimension(0)) || (0 >= oImage.nGetDimension(1)) )
         {
-          // ERROR: Image is not available!
+          // ERROR: Image is not available or contains no pixel data (e.g. header-only file)!
 
 	  nReadStat = 1;
 	  //cout << "ERROR: setting nReadStat to 1\n";
           //cout << flush;
-          cout << "ERROR: problem reading image " << sImageName << "!\n";
+          if ( (0 == nStat) && oImage.bIsAvailable() )
+            {
+              cout << "ERROR: image " << sImageName
+                   << " has invalid dimensions (" << oImage.nGetDimension(0)
+                   << " x " << oImage.nGetDimension(1) << ") or no pixel data; skipping image!\n" << flush;
+            }
+          else
+            {
+              cout << "ERROR: problem reading image " << sImageName << "!\n";
+            }
           if (0 == m_nCurrentImgNum)
             {
               // Die a not so graceful death.
@@ -1437,6 +1447,17 @@ pre_refine_rollback:
               // Danger! memory leak here?  SSI/CC folks watch out!
 
               return (-1);
+            }
+          else
+            {
+              // Advance sequence and rotation past the unreadable/empty image so integration
+              // can continue cleanly on subsequent images without clobbering m_nDim0/m_nDim1.
+              m_poScan->vNextSeqNum();
+              oImageRotation.vSetRotStart(oImageRotation.fGetRotEnd());
+              fRotEnd = m_fOverallRotStart
+                       + (m_fRotIncrement * (float)(m_nCurrentImgNum + 1));
+              oImageRotation.vSetRotEnd(fRotEnd);
+              nStat = 0;
             }
         }
       else
@@ -2626,6 +2647,13 @@ Cintegrate::nBuildShoeboxes(Creflnlist *poReflnlist,
           // Fill the next layer, unless the shoebox is full
           
           poShoebox = (C3Ddata*)poRefln1->m_pvUserData;
+          if ( (NULL == poShoebox) || (0 >= poShoebox->m_nAlloc) )
+          {
+              poRefln1->vSetField(m_nFI_nDataFlag, ms_nDelFlag);
+              vDeleteShoebox(poShoebox);
+              poRefln1->m_pvUserData = NULL;
+              continue;
+          }
           vAddBackgroundMask(poShoebox);
           if (!poShoebox->bIsFilled())
           {
@@ -2765,6 +2793,9 @@ Cintegrate::nCalcSmallestShoeboxRange(int nExt2,int nCenterSlice,
         nExt1 += nStart1;
         nStart1 = 0;
     };
+
+    if ( (0 >= nExt0) || (0 >= nExt1) || (0 >= nExt2) )
+        return 1;
     
     return 0;
 };
@@ -4228,12 +4259,19 @@ void Cintegrate::vInitBackgroundMask() {
 };
 
 void Cintegrate::vAddBackgroundMask(C3Ddata* poShoebox) {
+    if ( (NULL == poShoebox) || (NULL == m_pcBackgroundMask) || (0 >= m_nDim0) || (0 >= m_nDim1) )
+        return;
     int nOffset;
     int nx,ny;
     for (ny=0;ny<poShoebox->m_nExt[1];ny++) {
-        nOffset = (poShoebox->m_nOrigOffset[0]) + (poShoebox->m_nOrigOffset[1] + ny)*m_nDim0;
+        int nY = poShoebox->m_nOrigOffset[1] + ny;
+        if ( (0 > nY) || (nY >= m_nDim1) )
+            continue;
+        nOffset = (poShoebox->m_nOrigOffset[0]) + nY*m_nDim0;
         for (nx=0;nx<poShoebox->m_nExt[0];nx++,nOffset++) {
-            m_pcBackgroundMask[nOffset/8] |= (1 << (nOffset % 8));
+            int nX = poShoebox->m_nOrigOffset[0] + nx;
+            if ( (0 <= nX) && (nX < m_nDim0) )
+                m_pcBackgroundMask[nOffset/8] |= (1 << (nOffset % 8));
         };
     };
 };
