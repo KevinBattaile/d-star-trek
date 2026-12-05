@@ -84,9 +84,13 @@
 #include "Cintegrate.h"
 #include "Crotation.h"
 #include "CinterpMesh.h"
+#include "IntegrateParallel.h"
 
 #undef max //mrp
 #include <limits> //mrp
+#include <string>
+#include <thread>
+#include <vector>
 
 #if defined(DTREK_TRAP_FPE) && defined(IRIX)
 #include <limits.h>
@@ -170,6 +174,12 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
   float          a2fProfileSize[2];
   float          fDelHKLIn = 5.0;
   int            nProfitFlag = DTI_DO_NOT_PROFIT;
+  int            nJobs = 1;
+  int            nHalo = -1;
+  bool           bQuietChunks = false;
+  std::string    sDiagTsvPath;
+  const std::string sExePath = (argc > 0 && argv[0] != NULL) ? std::string(argv[0]) : std::string();
+  std::vector<std::string> vecForwardedArgs;
 
   nNumImages      = 0;
 
@@ -267,7 +277,7 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
   for (i = 0; i < argc; i++)
     {
       sTemp = (const char*) argv[i];
-      if ( ("-help" == sTemp) || ("-h" == sTemp) )
+      if ( ("-help" == sTemp) || ("--help" == sTemp) || ("-h" == sTemp) )
         {
           DTREK_ERROR(0, "");
         } 
@@ -436,6 +446,8 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
 
   for (i = 0; i < argc; i++)
     {
+      const int nOptStart = i;
+      bool bForwardOption = true;
       sTemp = (const char*) argv[i];
       cout << "Command line string: >>" << sTemp << "<<" << endl;
 
@@ -458,6 +470,7 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
       } 
       else if ("-ref" == sTemp)
       {
+          bForwardOption = false;
           i++;
           if (i < argc)
           {
@@ -470,6 +483,7 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
       }
       else if("-ref_profit" == sTemp)
       {
+          bForwardOption = false;
           i++;
           if (i < argc)
           {
@@ -586,6 +600,7 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
       }
       else if ("-prefix" == sTemp)
       {
+          bForwardOption = false;
           i++;
       }
       else if ("-windowmultiplier" == sTemp)
@@ -615,6 +630,7 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
       }
       else if ("-seq" == sTemp)
       {
+        bForwardOption = false;
         i++;
         for (j=0; (j < 2) && (i < argc); j++, i++)
           {
@@ -659,6 +675,7 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
       }
       else if ("-num" == sTemp)         // Only valid in -scan mode
       {
+          bForwardOption = false;
           i++;
           if (i < argc)
           {
@@ -697,6 +714,7 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
       }
       else if("-out" == sTemp)
       {
+          bForwardOption = false;
           i++;
           if(i < argc)
           {
@@ -823,6 +841,7 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
       }
       else if ("-display" == sTemp)
       {
+          bForwardOption = false;
           poIntegrate->m_nDisplay = 1;
 #ifdef SSI_PC
           if ((i + 1 < argc) && (1 == sscanf(argv[i+1],"%d",&nTemp)))
@@ -849,12 +868,18 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
       else if (   ("-mergeheadersscan" == sTemp)
                || ("-differentscan" == sTemp) )
         {
+          bForwardOption = false;
           // Ignored, parsed above: bMergeHeadersScan = TRUE;
         }
       else if (   ("-mergeheadersdet" == sTemp)
                || ("-differentdet" == sTemp) )
         {
+          bForwardOption = false;
           // Ignored, parsed above: bMergeHeadersDet = TRUE;
+        }
+      else if ("-nomergeheaders" == sTemp)
+        {
+          bForwardOption = false;
         }
       else if ("-fixmosaicity" == sTemp) 
       {
@@ -990,6 +1015,7 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
       }
       else if ("-socketport" == sTemp)
       {
+          bForwardOption = false;
           if ((i + 1 < argc) && (1 == sscanf(argv[i+1],"%d",&nTemp)))
           {
               i++;
@@ -1004,13 +1030,72 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
               DTREK_ERROR(6, sInvalidArgument);
           }
       }
-      else if ("-help" == sTemp)
+      else if (("--jobs" == sTemp) || ("-jobs" == sTemp) || ("-j" == sTemp))
+      {
+          bForwardOption = false;
+          i++;
+          if (i >= argc)
+              DTREK_ERROR(5, sMissingOption);
+          Cstring sJobsArg(argv[i]);
+          sJobsArg.downcase();
+          if ("auto" == sJobsArg)
+          {
+              unsigned int uHw = std::thread::hardware_concurrency();
+              nJobs = (uHw > 0) ? static_cast<int>(uHw) : 1;
+          }
+          else if ((1 == sscanf(argv[i], "%d", &nTemp)) && (nTemp >= 1))
+          {
+              nJobs = nTemp;
+          }
+          else
+          {
+              DTREK_ERROR(6, sInvalidArgument);
+          }
+      }
+      else if (("--halo" == sTemp) || ("-halo" == sTemp))
+      {
+          bForwardOption = false;
+          i++;
+          if ((i < argc) && (1 == sscanf(argv[i], "%d", &nTemp)) && (nTemp >= 0))
+          {
+              nHalo = nTemp;
+          }
+          else
+          {
+              DTREK_ERROR(6, sInvalidArgument);
+          }
+      }
+      else if (("--quiet-chunks" == sTemp) || ("-quiet-chunks" == sTemp))
+      {
+          bForwardOption = false;
+          bQuietChunks = true;
+      }
+      else if (("--diag-tsv" == sTemp) || ("-diag-tsv" == sTemp))
+      {
+          bForwardOption = false;
+          i++;
+          if (i < argc)
+          {
+              sDiagTsvPath = argv[i];
+          }
+          else
+          {
+              DTREK_ERROR(5, sMissingOption);
+          }
+      }
+      else if (("-help" == sTemp) || ("--help" == sTemp))
       {
           DTREK_ERROR(0, "");
       }
       else
       {
           DTREK_ERROR(1, "");
+      }
+
+      if (bForwardOption)
+      {
+          for (int kArg = nOptStart; kArg <= i; ++kArg)
+              vecForwardedArgs.push_back(argv[kArg]);
       }
     }
 
@@ -1092,6 +1177,51 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
     }
   poIntegrate->vSetMosaicityModel(a2fMosaicityModel[0], a2fMosaicityModel[1]);
 
+  if ((nJobs > 1) && (nNumImages > 1) && (poIntegrate->m_poScan->nGetSeqInc() > 0))
+    {
+      dtrek::integrate::SParallelIntegrateConfig oParCfg;
+      oParCfg.sExecutablePath     = sExePath;
+      oParCfg.sOriginalHeaderPath = sScanFile.string();
+      oParCfg.poPreparedHeader    = m_poHeader;
+      oParCfg.poScan              = poIntegrate->m_poScan;
+      oParCfg.nSeqStart           = poIntegrate->m_anSeqNum[0];
+      oParCfg.nSeqEnd             = poIntegrate->m_anSeqNum[1];
+      oParCfg.nNumImages          = nNumImages;
+      oParCfg.nJobs               = nJobs;
+      oParCfg.nHalo               = nHalo;
+      oParCfg.nPad3D              = poIntegrate->m_nPad3D;
+      oParCfg.fMosMul             = a2fMosaicityModel[0];
+      oParCfg.fMosAdd             = a2fMosaicityModel[1];
+      oParCfg.fFixedMosaicity     = poIntegrate->m_fFixedMosaicity;
+      oParCfg.bDeleteScratch      = bDeleteScratch;
+      oParCfg.bQuietChunks        = bQuietChunks;
+      oParCfg.nImagesPerRefineBatch = poIntegrate->m_nImagesPerRefineBatch;
+      oParCfg.sOutputHeader       = sOut.string();
+      oParCfg.sOutputRef          = poIntegrate->m_sReflnFilename.string();
+      oParCfg.sOutputProfitRef    = poIntegrate->sGetReflnProfitFilename().string();
+      oParCfg.sDiagTsvPath        = sDiagTsvPath;
+      oParCfg.vecForwardedArgs    = vecForwardedArgs;
+
+      nStat = dtrek::integrate::nRunParallelIntegrate(oParCfg);
+
+      if (NULL != poReflnlist)
+        delete poReflnlist;
+
+      cout << "\ndtintegrate: All done.\n" << flush;
+      cout << "\nINFO - If dtintegrate was successful, the suggested next step"
+           << "\n       is to run dtcell to check your spacegroup hypothesis"
+           << "\n       (also be sure look at the axial reflections listed above):\n"
+           << "\n         dtcell " << poIntegrate->m_sOutputHeader << " "
+           << poIntegrate->sGetReflnProfitFilename()
+           << "\n    -or-"
+           << "\n       run dtscaleaverage with " << poIntegrate->m_sOutputHeader
+           << "\n       as the input .head file:\n"
+           << "\n         dtscaleaverage " << poIntegrate->m_sOutputHeader << " ...\n\n" << flush;
+
+      delete poIntegrate;
+      return (nStat);
+    }
+
   poIntegrate->nList();
 
   //
@@ -1108,7 +1238,11 @@ int CDTMainIntegrate::nExecute(unsigned int argc,      // Command line argument 
 #if ((!defined(SSI_PC)) && (!defined(NO_X_WINDOWS)))
   poIntegrate->m_poXprop = poXprop;
 #endif
-  (void) poIntegrate->m_poHeader->nWrite(poIntegrate->m_sOutputHeader);     
+  (void) poIntegrate->m_poHeader->nWrite(poIntegrate->m_sOutputHeader);
+  if (!sDiagTsvPath.empty())
+    {
+      (void) poIntegrate->nWriteRefineDiagTsv(sDiagTsvPath.c_str());
+    }
 
 
 //+jwp 5-Jan-2001
@@ -1352,6 +1486,20 @@ void CDTMainIntegrate::vError(const int nErrorNum, const Cstring& sMessage)
        "             some HKL in file.ref will get printed.                         \n\n"
        "-socketport  [nPort]\n"
        "             Connect to a waiting socket on nPort and send update information.\n"
+       "--jobs N     (-jobs N, -j N; or 'auto')\n"
+       "             Partition the sweep into up to N overlapping chunks and run\n"
+       "             concurrent dtintegrate workers in isolated scratch subdirectories,\n"
+       "             filtering each chunk by fObsRotMid and merging dtprofit.ref,\n"
+       "             dtintegrate.ref, and dtintegrate.head. Default: 1.\n\n"
+       "--halo H     (-halo H)\n"
+       "             Number of overlap halo frames on internal chunk boundaries when\n"
+       "             --jobs > 1. Default: auto (>= 8 frames, scaled for mosaicity/pad).\n\n"
+       "--quiet-chunks (-quiet-chunks)\n"
+       "             When --jobs > 1, skip replaying full per-chunk worker logs to stdout\n"
+       "             and emit only the halo-filtered summary and aggregated timing.\n\n"
+       "--diag-tsv FILE (-diag-tsv FILE)\n"
+       "             Write monotonic, halo-filtered per-batch refinement diagnostics\n"
+       "             to a tab-separated file suitable for plotting (e.g., dtplot.py).\n\n"
        "-help        Print this help text.             \n\n"
        "Information about scan angles and non-uniformity of response is\n"
        "determined from the headers of the input image files.  If the\n"

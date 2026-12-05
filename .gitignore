@@ -27,3 +27,4 @@ bin_*/
 .vscode/
 .idea/
 compile_commands.json
+AGENTS.md

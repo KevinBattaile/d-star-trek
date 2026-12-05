@@ -9,6 +9,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+include(GNUInstallDirs)
+
 option(BUILD_GUI "Build legacy X11/Motif GUI targets (DTDISPLAY, DTPROCESS, DTCOLLECT)" OFF)
 option(ENABLE_CBF "Enable full CBFlib support (miniCBF byte-offset is always built-in)" OFF)
 option(ENABLE_OPENMP "Enable OpenMP support when available" ON)
@@ -20,8 +22,9 @@ if(DEFINED ENV{CONDA_PREFIX} AND NOT "$ENV{CONDA_PREFIX}" STREQUAL "")
     message(STATUS "Detected active CONDA_PREFIX: $ENV{CONDA_PREFIX}")
 endif()
 
-# Ensure shared libraries from CMAKE_PREFIX_PATH (such as Conda envs) resolve cleanly
-# at both link time and runtime without requiring manual LD_LIBRARY_PATH.
+# Ensure built and installed binaries resolve both internal libraries and linked
+# external/Conda shared libraries (HDF5, ZMQ, LZ4, CBFlib) without LD_LIBRARY_PATH.
+set(CMAKE_INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
 set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 foreach(_prefix IN LISTS CMAKE_PREFIX_PATH)
     if(EXISTS "${_prefix}/lib")
@@ -103,6 +106,25 @@ endif()
 
 add_subdirectory(DTTREK)
 
+# Install user-facing scripts and runtime documentation/data files
+if(EXISTS "${CMAKE_SOURCE_DIR}/scripts/dtplot.py")
+    install(PROGRAMS "${CMAKE_SOURCE_DIR}/scripts/dtplot.py"
+        DESTINATION "${CMAKE_INSTALL_BINDIR}"
+    )
+endif()
+
+if(EXISTS "${CMAKE_SOURCE_DIR}/ACKNOWLEDGEMENTS")
+    install(FILES "${CMAKE_SOURCE_DIR}/ACKNOWLEDGEMENTS"
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/dtrek"
+    )
+endif()
+
+if(EXISTS "${CMAKE_SOURCE_DIR}/README.md")
+    install(FILES "${CMAKE_SOURCE_DIR}/README.md"
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/dtrek"
+    )
+endif()
+
 if(BUILD_GUI)
     message(STATUS "BUILD_GUI=ON: legacy X11/Motif GUI targets are not yet migrated to CMake.")
 endif()
@@ -132,6 +154,22 @@ if(BUILD_TESTING)
     )
     target_link_libraries(test_threading_and_stream PRIVATE dtrek_algos dtrek_core Threads::Threads)
     add_test(NAME threading_isolation_and_stream_pipeline COMMAND test_threading_and_stream)
+
+    add_executable(test_integrate_parallel tests/test_integrate_parallel.cpp)
+    target_link_libraries(test_integrate_parallel PRIVATE dtrek_algos dtrek_core Threads::Threads)
+    add_test(
+        NAME integrate_parallel_chunks
+        COMMAND test_integrate_parallel $<TARGET_FILE:dtintegrate>
+    )
+    set_tests_properties(integrate_parallel_chunks PROPERTIES TIMEOUT 120)
+
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(
+            NAME dtplot_log_visualizer
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/test_dtplot.py
+        )
+    endif()
 
     set(DTREK_CLI_SMOKE_TARGETS
         dtfind

@@ -38,9 +38,9 @@ conda activate dtrek-dev
 
 *(If you only need the minimal headless build without HDF5/ZMQ/CBFlib, CMake will still build core CLI targets and built-in `miniCBF` support.)*
 
-### 2. Configure, Build, and Run Tests
+### 2. Configure, Build, Test, and Install
 
-Build out-of-tree in `build/` (automatically picking up `$CONDA_PREFIX` when active and setting `RPATH` for shared libraries):
+Build out-of-tree in `build/` (automatically picking up `$CONDA_PREFIX` when active and setting install `RPATH` so installed binaries resolve internal and Conda shared libraries without `LD_LIBRARY_PATH`):
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -50,7 +50,15 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
-Built binaries are placed under `build/DTTREK/` (for example `dtextractheader`, `dtfind`, `dtindex`, `dtrefine`, `dtintegrate`, `dtscaleaverage`, `dtranker`, and `dtstream`).
+Install all CLI executables (`dtintegrate`, `dtstream`, `dtfind`, `dtscaleaverage`, etc.), static libraries, `dtplot.py`, and runtime files into any prefix (for example `$CONDA_PREFIX` or `/usr/local`):
+
+```bash
+cmake --install build --prefix "$CONDA_PREFIX"
+# or into a custom prefix:
+# cmake --install build --prefix /opt/dtrek
+```
+
+After installing into `$CONDA_PREFIX` (or adding `<prefix>/bin` to `PATH`), all d*TREK CLI tools and `dtplot.py` can be invoked directly by name.
 
 ---
 
@@ -64,22 +72,25 @@ Run sequentially in a dedicated working directory so intermediate `.head` and `.
 conda activate dtrek-dev
 mkdir -p work && cd work
 
-# 1. Extract initial header from first image
-../build/DTTREK/dtextractheader ../data/scan_0001.cbf dtcell.head
+# 1. Extract initial header from first image (supports CBF, Eiger *_master.h5, etc.)
+dtextractheader ../data/scan_0001.cbf dtcell.head
 
 # 2. Find spots, index, and refine
-../build/DTTREK/dtfind dtcell.head
-../build/DTTREK/dtindex dtcell.head
-../build/DTTREK/dtrefine dtcell.head
+dtfind dtcell.head
+dtindex dtcell.head
+dtrefine dtcell.head
 
-# 3. Integrate 3D reflections (currently sequential across sweep images)
-../build/DTTREK/dtintegrate dtrefine.head
+# 3. Integrate 3D reflections (use --jobs N for chunk-parallel integration across CPU cores)
+dtintegrate dtrefine.head -profit 50 7 --jobs 4 --diag-tsv integrate_diag.tsv
 
 # 4. Scale and average reflections
-../build/DTTREK/dtscaleaverage dtintegrate.ref
+dtscaleaverage dtprofit.ref
+
+# 5. Plot integration/scaling diagnostics (interactive HTML/JS report + optional Matplotlib PNG/PDF)
+dtplot.py integrate_diag.tsv dtscaleaverage.log --html report.html
 ```
 
-*(Check `-help` on any binary for exact option syntax and output filenames.)*
+*(Check `-help` on any binary for exact option syntax and output filenames. Use `--quiet-chunks` with `dtintegrate --jobs N` to suppress full per-chunk log replay.)*
 
 ### B. Live Eiger ZeroMQ Streaming (`dtstream`, `dtfind`, `dtranker`)
 

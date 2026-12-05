@@ -56,6 +56,7 @@
 #endif
 
 
+#include <chrono>
 #include "Dtrek.h"
 #include "dtreksys.h"
 #include "Cintegrate.h"         // Class definition and prototypes
@@ -616,6 +617,7 @@ Cintegrate::nInitValues(void)
   m_pfExcludeReso[1]        = NULL;
 
   m_poSocket = NULL;
+  memset(&m_tStageTiming, 0, sizeof(m_tStageTiming));
 
   return (0);
 }
@@ -663,6 +665,13 @@ Cintegrate::nIntegrate(const int nNumImages)
   //
 
   
+  using SteadyClock = std::chrono::steady_clock;
+  const auto oStageTotalStart = SteadyClock::now();
+  auto fnElapsedSec = [](const SteadyClock::time_point& oStart) -> double {
+    return std::chrono::duration<double>(SteadyClock::now() - oStart).count();
+  };
+  memset(&m_tStageTiming, 0, sizeof(m_tStageTiming));
+
   if( m_nPrefindFlag != 0 )
   {
         if( 0 != nDoPrefind() )
@@ -1408,9 +1417,12 @@ pre_refine_rollback:
       }
 
       ANLSTART(22);
+      const auto oImgReadStart = SteadyClock::now();
       oImage.m_bReadApplyGonioMask    = TRUE;
       oImage.m_bReadApplyEmbeddedMask = TRUE;
       nStat = m_poScan->nGetImage(&oImage);
+      m_tStageTiming.dImageReadSec += fnElapsedSec(oImgReadStart);
+      m_tStageTiming.nFramesRead++;
       ANLSTOP(22);
       ANLPRINT(22);
 
@@ -1717,6 +1729,7 @@ pre_refine_rollback:
           // Then predict reflections for this range
 
           if (2 < m_nVerbose) cout << "Predicting reflns...\n" << flush;
+          const auto oPredictStart = SteadyClock::now();
           ANLSTART(7);
           poPredict->nPredict(&oPredRotation, poReflnlistL);
 
@@ -1871,14 +1884,17 @@ pre_refine_rollback:
                               m_pnHKLIndex);
 
           ANLSTOP(9);
+          m_tStageTiming.dPredictSortSec += fnElapsedSec(oPredictStart);
 
           // Now go process the list of reflections and build shoeboxes.
           // When shoebox is full, correct for nonunf and find special
           // centroid (all done in nBuildShoeboxes)
 
+          const auto oShoeboxStart = SteadyClock::now();
           nStat = nBuildShoeboxes(poReflnlistL, &oImage,
                                   &oImageRotation, poDetector
                                   );
+          m_tStageTiming.dShoeboxSec += fnElapsedSec(oShoeboxStart);
           ANLSTOP(10);
 
           if (0 < nBackupPredict)
@@ -1933,6 +1949,7 @@ pre_refine_rollback:
                 m_ptRefineResults[m_nNumRefineResults].nSeq 
                   = m_poScan->nGetSeqNum()-1;
 
+              const auto oRefineStart = SteadyClock::now();
               nStat = nDoRefine(poReflnlistL, poRefine);
               ANLSTOP(14);
 
@@ -1958,6 +1975,8 @@ pre_refine_rollback:
                   
                   nPrerefineSave++;                  
               }
+              m_tStageTiming.dRefineSec += fnElapsedSec(oRefineStart);
+              m_tStageTiming.nRefineBatches++;
              
               
               if (m_nPrerefineFlag)
@@ -2107,6 +2126,7 @@ pre_refine_rollback:
   // called for.
 
     {
+      const auto oProfitStart = SteadyClock::now();
       Cprofit2DSlices oProfit;
       nStat = oProfit.nLoadHeader(*m_poHeader);
       
@@ -2147,7 +2167,7 @@ pre_refine_rollback:
       };
       for (i=0;i<oProfit.m_nTotalIntersections;i++)
           nSetErrorMask(Crefln::ms_nErrorOverlap, TRUE, NULL);
-      
+      m_tStageTiming.dProfitSec += fnElapsedSec(oProfitStart);
   };
 
   ANLSTART(18);
@@ -2155,6 +2175,32 @@ pre_refine_rollback:
   vListIntensityProfiles();
   vListResults();
   ANLSTOP(18);
+
+  m_tStageTiming.dTotalSec = fnElapsedSec(oStageTotalStart);
+  {
+    const double dTot = (m_tStageTiming.dTotalSec > 0.0) ? m_tStageTiming.dTotalSec : 1e-9;
+    const double dKnown = m_tStageTiming.dImageReadSec + m_tStageTiming.dPredictSortSec
+                        + m_tStageTiming.dShoeboxSec + m_tStageTiming.dRefineSec
+                        + m_tStageTiming.dProfitSec;
+    const double dOther = (m_tStageTiming.dTotalSec > dKnown) ? (m_tStageTiming.dTotalSec - dKnown) : 0.0;
+    printf("\nStage timing summary (%d frame reads, %d refine batches):\n"
+           "  Image read/decompress : %8.3f s (%5.1f%%)\n"
+           "  Predict & sort        : %8.3f s (%5.1f%%)\n"
+           "  Shoebox build/integ   : %8.3f s (%5.1f%%)\n"
+           "  Refinement batches    : %8.3f s (%5.1f%%)\n"
+           "  Profile fitting       : %8.3f s (%5.1f%%)\n"
+           "  Setup / summary       : %8.3f s (%5.1f%%)\n"
+           "  Total nIntegrate      : %8.3f s\n\n",
+           m_tStageTiming.nFramesRead, m_tStageTiming.nRefineBatches,
+           m_tStageTiming.dImageReadSec,   100.0 * m_tStageTiming.dImageReadSec   / dTot,
+           m_tStageTiming.dPredictSortSec, 100.0 * m_tStageTiming.dPredictSortSec / dTot,
+           m_tStageTiming.dShoeboxSec,     100.0 * m_tStageTiming.dShoeboxSec     / dTot,
+           m_tStageTiming.dRefineSec,      100.0 * m_tStageTiming.dRefineSec      / dTot,
+           m_tStageTiming.dProfitSec,      100.0 * m_tStageTiming.dProfitSec      / dTot,
+           dOther,                         100.0 * dOther                         / dTot,
+           m_tStageTiming.dTotalSec);
+    fflush(stdout);
+  }
 
   nStat = 0;
   if (1 == nReadStat)
@@ -4854,6 +4900,7 @@ Cintegrate::vListRefineResults(void)
 "------------------------------------------------------------------------------------\n"
 "  Seq    a      b      c     alp    bet    gam    Rot1    Rot2    Rot3   Mos  MosMod\n"
 "------------------------------------------------------------------------------------\n");
+  tagRefineResults tAvg = m_ptRefineResults[0];
   for (nx = 0; nx < m_nNumRefineResults; nx++)
     {
       printf(" %4d %6.2f %6.2f %6.2f %6.2f %6.2f %6.2f %7.2f %7.2f %7.2f %5.2f %5.2f\n",
@@ -4870,53 +4917,49 @@ Cintegrate::vListRefineResults(void)
              m_ptRefineResults[nx].fMos,
              m_ptRefineResults[nx].fMosMod);
 
-      //  float fT1, fT2, fT3, fDetRot1, fDetRot2, fDetRot3, fSrcRot1, fSrcRot2;
-      //  float fResMM, fResDeg;
-      //  int   nSeq;
       if (nx > 0)
         {
-          // Compute sums for later averaging
-
-          m_ptRefineResults[0].fA    += m_ptRefineResults[nx].fA;
-          m_ptRefineResults[0].fB    += m_ptRefineResults[nx].fB;
-          m_ptRefineResults[0].fC    += m_ptRefineResults[nx].fC;
-          m_ptRefineResults[0].fAlp  += m_ptRefineResults[nx].fAlp;
-          m_ptRefineResults[0].fBet  += m_ptRefineResults[nx].fBet;
-          m_ptRefineResults[0].fGam  += m_ptRefineResults[nx].fGam;
-          m_ptRefineResults[0].fRot1 += m_ptRefineResults[nx].fRot1;
-          m_ptRefineResults[0].fRot2 += m_ptRefineResults[nx].fRot2;
-          m_ptRefineResults[0].fRot3 += m_ptRefineResults[nx].fRot3;
-          m_ptRefineResults[0].fMos  += m_ptRefineResults[nx].fMos;
-          m_ptRefineResults[0].fMosMod  += m_ptRefineResults[nx].fMosMod;
+          // Compute sums for later averaging without overwriting m_ptRefineResults[0]
+          tAvg.fA      += m_ptRefineResults[nx].fA;
+          tAvg.fB      += m_ptRefineResults[nx].fB;
+          tAvg.fC      += m_ptRefineResults[nx].fC;
+          tAvg.fAlp    += m_ptRefineResults[nx].fAlp;
+          tAvg.fBet    += m_ptRefineResults[nx].fBet;
+          tAvg.fGam    += m_ptRefineResults[nx].fGam;
+          tAvg.fRot1   += m_ptRefineResults[nx].fRot1;
+          tAvg.fRot2   += m_ptRefineResults[nx].fRot2;
+          tAvg.fRot3   += m_ptRefineResults[nx].fRot3;
+          tAvg.fMos    += m_ptRefineResults[nx].fMos;
+          tAvg.fMosMod += m_ptRefineResults[nx].fMosMod;
         }
     }
   printf(
 "------------------------------------------------------------------------------------\n");
   if (0 < m_nNumRefineResults)
     {
-      m_ptRefineResults[0].fA    /= (float)m_nNumRefineResults;
-      m_ptRefineResults[0].fB    /= (float)m_nNumRefineResults; 
-      m_ptRefineResults[0].fC    /= (float)m_nNumRefineResults; 
-      m_ptRefineResults[0].fAlp  /= (float)m_nNumRefineResults;
-      m_ptRefineResults[0].fBet  /= (float)m_nNumRefineResults;
-      m_ptRefineResults[0].fGam  /= (float)m_nNumRefineResults;
-      m_ptRefineResults[0].fRot1 /= (float)m_nNumRefineResults;
-      m_ptRefineResults[0].fRot2 /= (float)m_nNumRefineResults;
-      m_ptRefineResults[0].fRot3 /= (float)m_nNumRefineResults;
-      m_ptRefineResults[0].fMos /= (float)m_nNumRefineResults;
-      m_ptRefineResults[0].fMosMod /= (float)m_nNumRefineResults;
+      tAvg.fA      /= (float)m_nNumRefineResults;
+      tAvg.fB      /= (float)m_nNumRefineResults;
+      tAvg.fC      /= (float)m_nNumRefineResults;
+      tAvg.fAlp    /= (float)m_nNumRefineResults;
+      tAvg.fBet    /= (float)m_nNumRefineResults;
+      tAvg.fGam    /= (float)m_nNumRefineResults;
+      tAvg.fRot1   /= (float)m_nNumRefineResults;
+      tAvg.fRot2   /= (float)m_nNumRefineResults;
+      tAvg.fRot3   /= (float)m_nNumRefineResults;
+      tAvg.fMos    /= (float)m_nNumRefineResults;
+      tAvg.fMosMod /= (float)m_nNumRefineResults;
       printf(" Avg: %6.2f %6.2f %6.2f %6.2f %6.2f %6.2f %7.2f %7.2f %7.2f %5.2f %5.2f\n\n",
-             m_ptRefineResults[0].fA,
-             m_ptRefineResults[0].fB,
-             m_ptRefineResults[0].fC,
-             m_ptRefineResults[0].fAlp,
-             m_ptRefineResults[0].fBet,
-             m_ptRefineResults[0].fGam,
-             m_ptRefineResults[0].fRot1,
-             m_ptRefineResults[0].fRot2,
-             m_ptRefineResults[0].fRot3,
-             m_ptRefineResults[0].fMos,
-             m_ptRefineResults[0].fMosMod);
+             tAvg.fA,
+             tAvg.fB,
+             tAvg.fC,
+             tAvg.fAlp,
+             tAvg.fBet,
+             tAvg.fGam,
+             tAvg.fRot1,
+             tAvg.fRot2,
+             tAvg.fRot3,
+             tAvg.fMos,
+             tAvg.fMosMod);
 
       if (0.0 == m_a2fMosaicityModel[0])
 	{
@@ -4938,22 +4981,22 @@ Cintegrate::vListRefineResults(void)
         {
           printf("   Updating header with average crystal results...\n\n");
           float a6fCell[6];
-          a6fCell[0] = m_ptRefineResults[0].fA;
-          a6fCell[1] = m_ptRefineResults[0].fB;
-          a6fCell[2] = m_ptRefineResults[0].fC;
-          a6fCell[3] = m_ptRefineResults[0].fAlp;
-          a6fCell[4] = m_ptRefineResults[0].fBet;
-          a6fCell[5] = m_ptRefineResults[0].fGam;
+          a6fCell[0] = tAvg.fA;
+          a6fCell[1] = tAvg.fB;
+          a6fCell[2] = tAvg.fC;
+          a6fCell[3] = tAvg.fAlp;
+          a6fCell[4] = tAvg.fBet;
+          a6fCell[5] = tAvg.fGam;
           (void) m_poHeader->nReplaceValue(Ccrystal::ms_sCrystalXUnitCell,
                                            6, a6fCell);
-          a6fCell[0] = m_ptRefineResults[0].fRot1;
-          a6fCell[1] = m_ptRefineResults[0].fRot2;
-          a6fCell[2] = m_ptRefineResults[0].fRot3;
+          a6fCell[0] = tAvg.fRot1;
+          a6fCell[1] = tAvg.fRot2;
+          a6fCell[2] = tAvg.fRot3;
           (void) m_poHeader->nReplaceValue(Ccrystal::ms_sCrystalXOrientAngles,
                                            3, a6fCell);
 	  // Use the fMosMod value!
           (void) m_poHeader->nReplaceValue(Ccrystal::ms_sCrystalXMosaicity,
-                                           m_ptRefineResults[0].fMosMod);
+                                           tAvg.fMosMod);
           // The header will get written out by dtintegrate.cc
         }
     }
@@ -4998,6 +5041,46 @@ Cintegrate::vListRefineResults(void)
   else
     printf("INFO: Not enough refinements in above lists to determine correlations.\n");
   return;
+}
+
+int Cintegrate::nWriteRefineDiagTsv(const char* pcPath) const
+{
+  if (pcPath == NULL || pcPath[0] == '\0')
+    return 0;
+  FILE* pF = fopen(pcPath, "w");
+  if (pF == NULL)
+    return 1;
+
+  fprintf(pF,
+          "Seq\tSeqMid\tChunk\ta\tb\tc\talp\tbet\tgam\tRot1\tRot2\tRot3\tMos\tMosMod"
+          "\tTransX\tTransY\tDist\tRotZ\tRotX\tRotY\tSrcRot1\tSrcRot2\trmsMM\trmsDeg\n");
+
+  const int nStep = (m_poScan != NULL && m_poScan->m_nFileStepNum != 0)
+                  ? m_poScan->m_nFileStepNum : 1;
+  int nPrevSeqEnd = m_anSeqNum[0] - nStep;
+  for (int nx = 0; nx < m_nNumRefineResults && m_ptRefineResults != NULL; ++nx)
+    {
+      const tagRefineResults& r = m_ptRefineResults[nx];
+      int nBatchStart = nPrevSeqEnd + nStep;
+      if (nx == 0)
+        {
+          int nSpanStart = r.nSeq - (max(1, m_nImagesPerRefineBatch) - 1) * nStep;
+          nBatchStart = (nStep > 0) ? max(m_anSeqNum[0], nSpanStart) : min(m_anSeqNum[0], nSpanStart);
+        }
+      const double dSeqMid = 0.5 * (static_cast<double>(nBatchStart) + static_cast<double>(r.nSeq));
+      nPrevSeqEnd = r.nSeq;
+      fprintf(pF,
+              "%d\t%.2f\t0\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f"
+              "\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.4f\t%.4f\n",
+              r.nSeq, dSeqMid,
+              r.fA, r.fB, r.fC, r.fAlp, r.fBet, r.fGam,
+              r.fRot1, r.fRot2, r.fRot3, r.fMos, r.fMosMod,
+              r.fT1, r.fT2, r.fT3, r.fDetRot1, r.fDetRot2, r.fDetRot3,
+              r.fSrcRot1, r.fSrcRot2, r.fResMM, r.fResDeg);
+    }
+
+  fclose(pF);
+  return 0;
 }
 
 // Prefind and prerefine on a specified number of batches

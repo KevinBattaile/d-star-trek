@@ -92,6 +92,18 @@ typedef struct _tagRefineResults
   int   nSeq;
 } tagRefineResults;
 
+typedef struct _tagIntegrateStageTiming
+{
+  double dImageReadSec;
+  double dPredictSortSec;
+  double dShoeboxSec;
+  double dRefineSec;
+  double dProfitSec;
+  double dTotalSec;
+  int    nFramesRead;
+  int    nRefineBatches;
+} tagIntegrateStageTiming;
+
 
 
 // For safety on the enum have the unknown method first.  This way if things
@@ -221,6 +233,7 @@ inline void vSetBatchPrefix(const Cstring& rsTemp) { m_sBatchPrefix = rsTemp; }
   static Cstring ms_sfDataAddr;
  
   Cstring m_sProfitDiagnostic;
+  tagIntegrateStageTiming m_tStageTiming;
 
 private:
 
@@ -428,6 +441,7 @@ inline void vSetMosaicityModel(const float fMosMul, const float fMosAdd)
   { m_a2fMosaicityModel[0] = fMosMul; m_a2fMosaicityModel[1] = fMosAdd; }
 void vListResults(void);
 void vListRefineResults(void);
+int  nWriteRefineDiagTsv(const char* pcPath) const;
 void vListIntensityProfiles(void);
 void vSetRogueImageDim(int nDim0,int nDim1) { m_nRogueDim0 = nDim0; m_nRogueDim1 = nDim1; };
 void vSetRogueImageCutoff(int nImageNumber);

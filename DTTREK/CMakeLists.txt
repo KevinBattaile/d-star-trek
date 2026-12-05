@@ -145,6 +145,7 @@ set(DTREK_ALGO_SOURCES
     Cinterp.cpp
     DTMainRank.cpp
     EigerStreamPipeline.cpp
+    IntegrateParallel.cpp
 )
 
 set_source_files_properties(Cintegrate.cpp PROPERTIES
@@ -283,3 +284,33 @@ add_executable(dtcorrect
 )
 target_compile_definitions(dtcorrect PRIVATE CORRECT_ONLY)
 target_link_libraries(dtcorrect PRIVATE dtrek_algos dtrek_core)
+
+# Install core libraries and all built CLI executables
+set(DTREK_INSTALL_EXECUTABLES
+    dtfind
+    dtrank
+    dtranker
+    dtstream
+    dtindex
+    dtrefine
+    dtpredict
+    dtintegrate
+    dtprofit
+    dtscaleaverage
+    dtextractheader
+    dtheaderedit
+    dtstrategy
+    dtmultistrategy
+    dtcell
+    dtreflnmerge
+    dtcorrect
+)
+
+install(TARGETS
+    dtrek_core
+    dtrek_algos
+    ${DTREK_INSTALL_EXECUTABLES}
+    RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+    LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+)
